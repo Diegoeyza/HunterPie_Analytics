@@ -56,7 +56,7 @@ EXTRA_COLUMNS: dict[str, list[tuple[str, str]]] = {
     ],
 }
 
-LATEST_VERSION = 13
+LATEST_VERSION = 14
 
 
 def _sqlite_url(db_path: str | Path) -> str:
@@ -330,6 +330,19 @@ def _migrate_v13(conn) -> None:
     _add_missing_columns(conn, "hunt_players", [("hunter_rank", "INTEGER")])
 
 
+def _migrate_v14(conn) -> None:
+    """Drop weapon catalogue debug placeholders stored by mod <= 0.12.7.
+
+    The old positional lookup could land on a ``#Rejected#`` catalogue row and
+    the dump name was copied verbatim (``<COLOR FF0000>#Rejected#</COLOR>
+    Hammer_92``). That is not a weapon name: NULL it, so reads fall back to
+    the localized weapon class and the weapon-name filter stays clean."""
+    conn.execute(text(
+        "UPDATE hunt_players SET weapon_name = NULL "
+        "WHERE weapon_name IS NOT NULL AND ("
+        "weapon_name LIKE '%#Rejected#%' OR weapon_name LIKE '%<COLOR%')"))
+
+
 # v4/v5 (the REFramework weapon-model experiment) were reverted before release;
 # their tables/columns never existed in a shipped DB, so those versions are
 # intentionally absent. migrate() tolerates the gap in the sequence.
@@ -337,7 +350,8 @@ MIGRATIONS: dict[int, object] = {1: _migrate_v1, 2: _migrate_v2, 3: _migrate_v3,
                                  6: _migrate_v6, 7: _migrate_v7,
                                  8: _migrate_v8, 9: _migrate_v9,
                                  10: _migrate_v10, 11: _migrate_v11,
-                                 12: _migrate_v12, 13: _migrate_v13}
+                                 12: _migrate_v12, 13: _migrate_v13,
+                                 14: _migrate_v14}
 
 
 def migrate(engine=None, db_path: str | Path = DEFAULT_DB_PATH) -> int:

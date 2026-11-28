@@ -36,7 +36,7 @@ from pathlib import Path
 from . import settings
 from .abnormalities import AbnormalityId
 from .db import init_db, make_session
-from .ingest import upsert_hunt
+from .ingest import clean_weapon_name, upsert_hunt
 from .models import Monster, Weapon
 
 log = logging.getLogger(__name__)
@@ -596,7 +596,8 @@ def poogie_to_payloads(doc: dict, names: dict[int, str],
         entry = merged.setdefault(name, {"weapon": p.get("weapon"),
                                          "gear": None,
                                          "is_supporter": bool(p.get("is_supporter", False)),
-                                         "weapon_name": p.get("weapon_name") if trust_name else None,
+                                         "weapon_name": (clean_weapon_name(p.get("weapon_name"))
+                                                         if trust_name else None),
                                          "awards": None, "health": None,
                                          "hunter_rank": None,
                                          "damages": [], "abnormalities": []})
@@ -615,7 +616,7 @@ def poogie_to_payloads(doc: dict, names: dict[int, str],
         if entry["hunter_rank"] is None and isinstance(rank, (int, float)):
             entry["hunter_rank"] = int(rank)
         if trust_name and entry["weapon_name"] is None and p.get("weapon_name"):
-            entry["weapon_name"] = p["weapon_name"]
+            entry["weapon_name"] = clean_weapon_name(p["weapon_name"])
         entry["damages"].extend(p.get("damages") or [])
         entry["abnormalities"].extend(p.get("abnormalities") or [])
         entry_total = sum(f.get("damage", 0) for f in p.get("damages") or [])
@@ -751,7 +752,7 @@ def _monster_payload(doc: dict, m: dict, merged: dict[str, dict],
             "total_damage": total,
             "peak_dps": peak,  # ~1s sampling: max single-frame damage
             "is_supporter": bool(p.get("is_supporter", False)),
-            "weapon_name": p.get("weapon_name"),
+            "weapon_name": clean_weapon_name(p.get("weapon_name")),
             "hunter_rank": p.get("hunter_rank"),
             "awards": p.get("awards") or [],
         })

@@ -12,6 +12,7 @@ from __future__ import annotations
 import hashlib
 import json
 import logging
+import re
 from datetime import UTC, datetime, timedelta
 
 from sqlalchemy import case, delete, select, update
@@ -35,6 +36,23 @@ from .models import (
 )
 
 log = logging.getLogger(__name__)
+
+# The REFramework mod's old positional catalogue lookup could land on a
+# "#Rejected#" debug row and write that string as the weapon name. It is not a
+# name: keep NULL so the UI falls back to the localized weapon class and the
+# weapon-name filter never offers it.
+DEBUG_WEAPON_NAME = re.compile(r"#Rejected#|<COLOR", re.IGNORECASE)
+
+
+def clean_weapon_name(name: str | None) -> str | None:
+    """Return ``name`` unless it is a catalogue debug placeholder."""
+    if not name:
+        return None
+    name = str(name).strip()
+    if not name or DEBUG_WEAPON_NAME.search(name):
+        return None
+    return name
+
 
 REQUIRED_HUNT_FIELDS = (
     "monster_id",
@@ -738,8 +756,9 @@ def _insert_children(session: Session, hunt: Hunt, payload: dict,
             or p["display_name"] in supporter_names,
             gear_raw=gear.get("raw"), gear_element=gear.get("element"),
             gear_affinity=gear.get("affinity"),
-            weapon_name=(p.get("weapon_name")
-                         or weapon_names.get(p["display_name"])),
+            weapon_name=(clean_weapon_name(p.get("weapon_name"))
+                         or clean_weapon_name(
+                             weapon_names.get(p["display_name"]))),
             hunter_rank=(p.get("hunter_rank")
                          if p.get("hunter_rank") is not None
                          else ranks.get(p["display_name"]))))
@@ -843,7 +862,8 @@ def _refresh_from_hunterpie(session: Session, hunt: Hunt, payload: dict,
         select(Player.display_name, HuntPlayer.weapon_name)
         .select_from(HuntPlayer)
         .join(Player, Player.id == HuntPlayer.player_id)
-        .where(HuntPlayer.hunt_id == hunt.id)).all() if wn}
+        .where(HuntPlayer.hunt_id == hunt.id)).all()
+        if clean_weapon_name(wn)}
     # Older companion builds have no rank: keep the last known value.
     ranks = {name: rank for name, rank in session.execute(
         select(Player.display_name, HuntPlayer.hunter_rank)

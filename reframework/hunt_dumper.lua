@@ -22,7 +22,7 @@ local imgui = imgui
 local os = os
 local io = io
 
-local VERSION = "0.12.7"
+local VERSION = "0.12.8"
 local OUT_SUBDIR = "HuntExports"
 local CONFIG_FILE = "hunt_dumper.json"
 local GAME_TYPE = 2
@@ -1698,18 +1698,32 @@ local function read_npc_players()
 end
 
 -- ---------------------------------------------------------------------------
--- Self weapon name: EquipDataSetting._Weapon<Type>.get_Values()[id]._Name
--- Only the LOCAL player's weapon is resolved: findPlayerInfo_MemberIndex does
--- not line up with the UserInfoList order, so remote weapons come out swapped.
--- HunterPie owns per-player weapon classes; this is the local weapon's name.
+-- Self weapon name. Only the LOCAL player's weapon is resolved:
+-- findPlayerInfo_MemberIndex does not line up with the UserInfoList order, so
+-- remote weapons come out swapped. HunterPie owns per-player weapon classes;
+-- this is the local weapon's name.
+--
+-- Two catalogue views exist:
+--   _Weapon<Type>._Values      the raw array, in weapon-id order (preferred)
+--   _Weapon<Type>:get_Values() a display/filtered list whose positions drift
+--                              from the ids (TU additions, #Rejected# rows)
+-- Looking up get_Values()[id + 1] happened to work for the Hunting Horn tree
+-- and returned `#Rejected# Hammer_92` / `ChargeAxe_91` / `Whistle_78` for the
+-- TU4 Gogma weapons. Resolve against _Values and the entry's typed id instead,
+-- and never let a debug placeholder become a dump name.
 -- ---------------------------------------------------------------------------
 
 local WEAPON_FIELDS = { "_WeaponLongSword", "_WeaponShortSword", "_WeaponTwinSword",
     "_WeaponTachi", "_WeaponHammer", "_WeaponWhistle", "_WeaponLance", "_WeaponGunLance",
     "_WeaponSlashAxe", "_WeaponChargeAxe", "_WeaponRod", "_WeaponBow",
     "_WeaponHeavyBowgun", "_WeaponLightBowgun" }
+-- app.WeaponDef.<Key>Id / _Weapon<Key>._<Key> (same order as WEAPON_FIELDS)
+local WEAPON_KEYS = { "LongSword", "ShortSword", "TwinSword", "Tachi",
+    "Hammer", "Whistle", "Lance", "GunLance", "SlashAxe", "ChargeAxe",
+    "Rod", "Bow", "HeavyBowgun", "LightBowgun" }
 local weapon_arrays = nil
 local weapon_name_cache = {}
+local enum_cache = {}
 
 local function localized(guid)
     if guid == nil then return nil end
@@ -1718,58 +1732,219 @@ local function localized(guid)
     return get and safe_str(safe(function() return get:call(nil, guid) end)) or nil
 end
 
+-- Collect a managed collection, a via.array or a plain Lua table. _Values may
+-- be exposed as any of the three depending on the REFramework build.
+local function collect_any(list, maxItems)
+    if list == nil then return {} end
+    if type(list) == "table" then
+        local out = {}
+        local n = #list
+        if n > 0 then
+            local stop = maxItems and math.min(n, maxItems) or n
+            for i = 1, stop do out[#out + 1] = list[i] end
+            return out
+        end
+        for i = 0, (maxItems or 400) - 1 do
+            local v = list[i]
+            if v == nil then break end
+            out[#out + 1] = v
+        end
+        return out
+    end
+    return collect(list, maxItems)
+end
+
+local function enum_maps(typeName)
+    local cached = enum_cache[typeName]
+    if cached then return cached.by_val, cached.by_name end
+    local by_val, by_name = {}, {}
+    local td = safe(sdk.find_type_definition, typeName)
+    if td then
+        for _, f in ipairs(safe(function() return td:get_fields() end) or {}) do
+            if safe(function() return f:is_static() end) then
+                local name = safe(function() return f:get_name() end)
+                local value = safe(function() return f:get_data(nil) end)
+                if name ~= nil and value ~= nil then
+                    by_val[value] = name
+                    by_name[name] = value
+                end
+            end
+        end
+    end
+    enum_cache[typeName] = { by_val = by_val, by_name = by_name }
+    return by_val, by_name
+end
+
+-- The catalogue stores a *_Fixed enum value; the canonical id (the one the
+-- save's FreeVal1 and get_WeaponID() use) is the same-named app.WeaponDef.<X>Id.
+-- Mirrors the Artian Editor's FixedToEnum.
+local function fixed_to_enum(enumName, value)
+    if value == nil then return nil end
+    local _, orig_by_name = enum_maps(enumName)
+    local fixed_by_val = enum_maps(enumName .. "_Fixed")
+    local name = fixed_by_val[value]
+    if name ~= nil then return orig_by_name[name] end
+    local orig_by_val = enum_maps(enumName)
+    if orig_by_val[value] ~= nil then return value end
+    return nil
+end
+
+local function numeric(v)
+    if v == nil then return nil end
+    if type(v) == "number" then return v end
+    local mv = field_value(v, "m_value")
+    if type(mv) == "number" then return mv end
+    for _, n in ipairs({ "value__", "Value", "mValue" }) do
+        local x = field_value(v, n)
+        if type(x) == "number" then return x end
+    end
+    return nil
+end
+
+-- Canonical weapon id of a catalogue row (nil when the game does not expose
+-- the typed field on this build).
+local function entry_weapon_id(entry, wtype)
+    local key = WEAPON_KEYS[wtype + 1]
+    if entry == nil or key == nil then return nil end
+    local fieldName = "_" .. key
+    local raw = field_value(entry, fieldName)
+        or safe(function() return entry:get_field(fieldName) end)
+    if raw == nil then return nil end
+    local enumName = "app.WeaponDef." .. key .. "Id"
+    return fixed_to_enum(enumName, raw) or numeric(raw)
+end
+
+local function entry_index(entry)
+    local raw = field_value(entry, "_Index")
+        or safe(function() return entry:get_field("_Index") end)
+    return numeric(raw)
+end
+
+-- Raw localized name of a catalogue row (may be a #Rejected# placeholder).
+local function entry_raw_name(entry)
+    if entry == nil then return nil end
+    local guid = field_value(entry, "_Name")
+        or safe(function() return entry:get_field("_Name") end)
+    return localized(guid)
+end
+
+local function is_placeholder(name)
+    if name == nil then return true end
+    name = tostring(name)
+    if name == "" then return true end
+    if name:find("#Rejected#", 1, true) then return true end
+    if name:find("<COLOR", 1, true) then return true end
+    return false
+end
+
 local function get_weapon_arrays()
     if weapon_arrays ~= nil then return weapon_arrays end
-    weapon_arrays = {}
     local vdm = safe(function() return sdk.get_managed_singleton("app.VariousDataManager") end)
     local equipData = vdm and safe(function() return vdm._Setting._EquipDatas end)
-    if equipData then
-        for i, fname in ipairs(WEAPON_FIELDS) do
-            local arr = safe(function() return equipData[fname] end)
-            local list = {}
-            if arr then
-                list = collect(safe(function() return arr:call("get_Values") end), 400)
-            end
-            weapon_arrays[i - 1] = list
+    if equipData == nil then return {} end  -- not ready yet: do not cache
+    weapon_arrays = {}
+    for i, fname in ipairs(WEAPON_FIELDS) do
+        local arr = safe(function() return equipData[fname] end)
+        local raw, values = {}, {}
+        if arr then
+            raw = collect_any(field_value(arr, "_Values")
+                or safe(function() return arr:get_field("_Values") end)
+                or safe(function() return arr._Values end), 400)
+            values = collect_any(safe(function() return arr:call("get_Values") end), 400)
         end
+        weapon_arrays[i - 1] = { raw = raw, values = values }
     end
     return weapon_arrays
 end
 
--- get_WeaponID() is a 0-based index into the type's weapon array in-quest;
--- the mod's array (collect) is 1-based, so resolve with list[id + 1] (this
--- fixes the off-by-one that showed "War Conga" as "War Bongo II"). Fall back
--- to list[id] so a trailing entry still resolves.
-weapon_name = function(wtype, wid)
-    if wtype == nil or wid == nil then return nil end
-    local key = tostring(wtype) .. ":" .. tostring(wid)
-    if weapon_name_cache[key] ~= nil then return weapon_name_cache[key] or nil end
-    local list = get_weapon_arrays()[wtype]
-    local entry = list and (list[wid + 1] or list[wid])
-    if entry == nil and list then
-        for _, e in ipairs(list) do
-            local ix = safe(function() return e:get_field("_Index") end)
-            if ix ~= nil and (ix == wid + 1 or ix == wid) then entry = e break end
-        end
+-- A row is usable only when its name is real and, if the game exposes it, its
+-- id is one of the two plausible bases for this weapon id (0- and 1-based).
+local function usable_name(entry, wid, wtype)
+    local name = entry_raw_name(entry)
+    if is_placeholder(name) then return nil end
+    local id = entry_weapon_id(entry, wtype)
+    if id ~= nil and id ~= wid and id ~= wid + 1 and id + 1 ~= wid then
+        return nil
     end
-    local name = entry and localized(safe(function() return entry:get_field("_Name") end))
-    weapon_name_cache[key] = name or false
     return name
 end
 
--- Calibration aid: names + _Index for the raw id and its two neighbours, so a
--- single hunt confirms which slot is the equipped weapon.
-local function weapon_entry_probe(wtype, wid)
-    local list = get_weapon_arrays()[wtype]
-    if not list or wid == nil then return nil end
-    local function info(pos)
-        local e = list[pos]
-        if not e then return nil end
-        return { pos = pos,
-                 index = safe(function() return e:get_field("_Index") end),
-                 name = localized(safe(function() return e:get_field("_Name") end)) }
+local function pick_entry(arr, wid, wtype)
+    if arr == nil then return nil end
+    -- 1. raw catalogue: id-ordered, so the weapon id is a 0-based slot and
+    -- the name lives at [wid + 1]. The typed id confirms the slot when the
+    -- game exposes it; a placeholder is never accepted.
+    local e = arr.raw and arr.raw[wid + 1]
+    if e ~= nil then
+        local name = usable_name(e, wid, wtype)
+        if name then return e, name end
     end
-    return { id = wid, minus1 = info(wid - 1), at = info(wid), plus1 = info(wid + 1) }
+    -- 2. typed id (covers a catalogue whose row order differs from the ids).
+    -- The game's get_WeaponID() is a 0-based slot while the typed enum values
+    -- are 1-based, so prefer wid + 1 and only then the 0-based reading.
+    for _, want in ipairs({ wid + 1, wid }) do
+        for _, list in ipairs({ arr.raw, arr.values }) do
+            for _, row in ipairs(list) do
+                if entry_weapon_id(row, wtype) == want then
+                    local name = entry_raw_name(row)
+                    if not is_placeholder(name) then return row, name end
+                end
+            end
+        end
+    end
+    -- 3. get_Values()[wid + 1], the old slot, with an id sanity check.
+    if arr.values then
+        local name = usable_name(arr.values[wid + 1], wid, wtype)
+        if name then return arr.values[wid + 1], name end
+    end
+    -- 4. _Index (last resort; still never a placeholder).
+    for _, list in ipairs({ arr.raw, arr.values }) do
+        for _, row in ipairs(list) do
+            local ix = entry_index(row)
+            if ix ~= nil and (ix == wid or ix == wid + 1) then
+                local name = entry_raw_name(row)
+                if not is_placeholder(name) then return row, name end
+            end
+        end
+    end
+    return nil
+end
+
+weapon_name = function(wtype, wid)
+    if wtype == nil or wid == nil then return nil end
+    local key = tostring(wtype) .. ":" .. tostring(wid)
+    local cached = weapon_name_cache[key]
+    if cached then return cached end
+    local _, name = pick_entry(get_weapon_arrays()[wtype], wid, wtype)
+    -- Only cache hits: a miss may mean the catalogue was not ready yet, and
+    -- the reward-screen call should be allowed to try again.
+    if name then weapon_name_cache[key] = name end
+    dlog("weapon name: type=%s id=%s -> %s", tostring(wtype), tostring(wid),
+         name and name or "<unresolved>")
+    return name
+end
+
+-- Calibration aid: both catalogue views around the id, with the typed id and
+-- _Index, plus the name the resolver picked. A single hunt confirms the slot.
+local function weapon_entry_probe(wtype, wid)
+    local arr = get_weapon_arrays()[wtype]
+    if arr == nil or wid == nil then return nil end
+    local function info(list, pos, source)
+        local e = list and list[pos]
+        if e == nil then return nil end
+        return { source = source, pos = pos,
+                 index = entry_index(e),
+                 id = entry_weapon_id(e, wtype),
+                 name = entry_raw_name(e) }
+    end
+    return { id = wid,
+             resolved = weapon_name(wtype, wid),
+             raw = { minus1 = info(arr.raw, wid - 1, "raw"),
+                     at = info(arr.raw, wid, "raw"),
+                     plus1 = info(arr.raw, wid + 1, "raw") },
+             values = { minus1 = info(arr.values, wid - 1, "values"),
+                        at = info(arr.values, wid, "values"),
+                        plus1 = info(arr.values, wid + 1, "values") } }
 end
 
 self_weapon_id = function()
