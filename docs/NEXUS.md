@@ -46,7 +46,7 @@ HuntDumper records your hunts and a companion dashboard turns them into charts: 
 
 [b][size=4]New in HuntDumper 0.12.8[/size][/b]
 [list]
-[*][b]Correct weapon name.[/b] The name is resolved from the weapon id against the raw catalogue (`_Values`) instead of a position in the display list, so the TU4 Gogma Hammer/Charge Blade no longer come out as `#Rejected# Hammer_92` / `ChargeAxe_91`. A placeholder is never exported; if the name cannot be resolved, the field is left empty and the dashboard shows the weapon class.
+[*][b]Correct weapon name.[/b] The name is resolved from the weapon id against the raw catalogue ([code]_Values[/code]) instead of a position in the display list, so the TU4 Gogma Hammer/Charge Blade no longer come out as [code]#Rejected# Hammer_92[/code] / [code]ChargeAxe_91[/code]. A placeholder is never exported; if the name cannot be resolved, the field is left empty and the dashboard shows the weapon class.
 [/list]
 
 [b][size=4]New in the dashboard (1.3.0)[/size][/b]
