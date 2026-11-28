@@ -12,7 +12,8 @@ a mod-only page keeps the Lua mod clean).
 - **Main file:** `HuntDumper-0.12.8.zip` — already laid out as
   `reframework\autorun\hunt_dumper.lua` + `README.txt`. Works with Vortex and
   with a plain extract into the game folder.
-- Optional: `hunt-dumper-lua.zip` — flat drop-in (script + `INSTALL.txt`).
+- Optional: `hunt-dumper-0.12.8.zip` — flat drop-in (script + `INSTALL.txt`);
+  this is the **Hunt Dumper Lua** optional file, keep its version in sync too.
 - **Do not** upload `HunterPieAnalytics-Setup-*.exe`; link the GitHub Releases
   page from the description instead.
 
