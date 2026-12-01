@@ -119,8 +119,8 @@ def test_migrate_is_idempotent():
         Path(path).unlink(missing_ok=True)
 
 
-def test_migrate_v15_hides_omega_side_monsters():
-    """Existing Omega Jin/Nerscylla rows are hidden; real Jin hunts stay."""
+def test_migrate_v15_hides_only_scripted_omega_jin():
+    """Only the scripted Jin row is hidden; Nerscylla and real hunts stay."""
     from datetime import datetime
 
     from sqlalchemy import create_engine, text
@@ -149,8 +149,8 @@ def test_migrate_v15_hides_omega_side_monsters():
         omega_split = conn.execute(text(
             "SELECT is_split_quest FROM hunts WHERE id = 1")).scalar_one()
     assert rows[1] == "0::-1"    # Omega stays visible
-    assert omega_split == 0      # Omega is a single-target quest
-    assert rows[2] == "1:quest_target:0"
-    assert rows[3] == "1:quest_target:0"
+    assert omega_split == 1      # Omega + Nerscylla share quest damage
+    assert rows[2] == "1:quest_target:0"  # scripted Jin is hidden
+    assert rows[3] == "0::-1"    # Nerscylla was fought and stays visible
     assert rows[4] == "0::-1"    # a real Jin Dahaad hunt is untouched
     assert rows[5] == "0::-1"    # a real Nerscylla hunt is untouched

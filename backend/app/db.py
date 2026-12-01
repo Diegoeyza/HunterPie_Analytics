@@ -344,24 +344,20 @@ def _migrate_v14(conn) -> None:
 
 
 def _migrate_v15(conn) -> None:
-    """Hide Jin Dahaad/Nerscylla side entities recorded in Omega quests.
+    """Hide the scripted Jin Dahaad row recorded in Omega quests.
 
-    The Omega Planetes quest spawns them as scripted arena monsters. The
-    companion marks them ``is_target: false``, but old dumps lack the
-    ``target_snapshot`` marker, so the HP heuristic promoted them into hunts
-    once Omega damaged them. They are not quests the player fought; the mod
-    dump contains only Omega. Hide existing rows (reversible via the
-    quest-objective setting) and the importer now skips them for new dumps.
+    The Omega Planetes quest spawns Jin Dahaad as a scripted arena monster.
+    The companion marks it ``is_target: false``, but old dumps lack the
+    ``target_snapshot`` marker, so the HP heuristic promoted it into a hunt
+    once Omega damaged it. It is not a fight; the mod dump contains only
+    Omega. Nerscylla is a real fight in this quest and stays visible, so
+    Omega's split-quest flag is left alone.
     """
     conn.execute(text(
         "UPDATE hunts SET is_target = 0, ignored = 1, "
         "ignore_reason = 'quest_target' "
-        "WHERE monster_id IN (9, 30) AND started_at IN "
+        "WHERE monster_id = 30 AND started_at IN "
         "(SELECT started_at FROM hunts WHERE monster_id = 34)"))
-    # Omega is a single-target quest; its damage is not shared with the
-    # scripted side entities, so the split-quest flag must be cleared too.
-    conn.execute(text(
-        "UPDATE hunts SET is_split_quest = 0 WHERE monster_id = 34"))
 
 
 # v4/v5 (the REFramework weapon-model experiment) were reverted before release;

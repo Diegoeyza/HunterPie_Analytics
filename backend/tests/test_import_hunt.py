@@ -579,8 +579,8 @@ def test_quest_result_fail_is_not_cleared():
     assert _quest_failed({"quest": {"deaths": 1, "max_deaths": 3}}) is False
 
 
-def test_omega_side_monsters_are_skipped():
-    """Omega's scripted Jin Dahaad/Nerscylla entities are not hunt rows."""
+def test_omega_scripted_jin_dahaad_is_skipped():
+    """Omega's scripted Jin Dahaad is not a hunt; Nerscylla was fought."""
     doc = sample_doc()
     window = {
         "variant": None, "crown": 0, "enrage": {"activations": []},
@@ -602,6 +602,6 @@ def test_omega_side_monsters_are_skipped():
     payloads = poogie_to_payloads(
         doc, {34: "Omega Planetes", 30: "Jin Dahaad", 9: "Nerscylla"},
         "hv", "gv")
-    assert [p["monster_id"] for p, _ in payloads] == [34]
-    assert any("Omega quest side monster" in w
+    assert [p["monster_id"] for p, _ in payloads] == [34, 9]
+    assert any("scripted Jin Dahaad" in w
                for _, warnings in payloads for w in warnings)
