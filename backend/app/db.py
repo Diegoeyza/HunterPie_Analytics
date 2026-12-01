@@ -56,7 +56,7 @@ EXTRA_COLUMNS: dict[str, list[tuple[str, str]]] = {
     ],
 }
 
-LATEST_VERSION = 14
+LATEST_VERSION = 15
 
 
 def _sqlite_url(db_path: str | Path) -> str:
@@ -343,6 +343,27 @@ def _migrate_v14(conn) -> None:
         "weapon_name LIKE '%#Rejected#%' OR weapon_name LIKE '%<COLOR%')"))
 
 
+def _migrate_v15(conn) -> None:
+    """Hide Jin Dahaad/Nerscylla side entities recorded in Omega quests.
+
+    The Omega Planetes quest spawns them as scripted arena monsters. The
+    companion marks them ``is_target: false``, but old dumps lack the
+    ``target_snapshot`` marker, so the HP heuristic promoted them into hunts
+    once Omega damaged them. They are not quests the player fought; the mod
+    dump contains only Omega. Hide existing rows (reversible via the
+    quest-objective setting) and the importer now skips them for new dumps.
+    """
+    conn.execute(text(
+        "UPDATE hunts SET is_target = 0, ignored = 1, "
+        "ignore_reason = 'quest_target' "
+        "WHERE monster_id IN (9, 30) AND started_at IN "
+        "(SELECT started_at FROM hunts WHERE monster_id = 34)"))
+    # Omega is a single-target quest; its damage is not shared with the
+    # scripted side entities, so the split-quest flag must be cleared too.
+    conn.execute(text(
+        "UPDATE hunts SET is_split_quest = 0 WHERE monster_id = 34"))
+
+
 # v4/v5 (the REFramework weapon-model experiment) were reverted before release;
 # their tables/columns never existed in a shipped DB, so those versions are
 # intentionally absent. migrate() tolerates the gap in the sequence.
@@ -351,7 +372,7 @@ MIGRATIONS: dict[int, object] = {1: _migrate_v1, 2: _migrate_v2, 3: _migrate_v3,
                                  8: _migrate_v8, 9: _migrate_v9,
                                  10: _migrate_v10, 11: _migrate_v11,
                                  12: _migrate_v12, 13: _migrate_v13,
-                                 14: _migrate_v14}
+                                 14: _migrate_v14, 15: _migrate_v15}
 
 
 def migrate(engine=None, db_path: str | Path = DEFAULT_DB_PATH) -> int:

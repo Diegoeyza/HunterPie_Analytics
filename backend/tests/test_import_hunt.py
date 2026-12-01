@@ -577,3 +577,31 @@ def test_quest_result_fail_is_not_cleared():
     # legacy dumps: carts only
     assert _quest_failed({"quest": {"deaths": 3, "max_deaths": 3}}) is True
     assert _quest_failed({"quest": {"deaths": 1, "max_deaths": 3}}) is False
+
+
+def test_omega_side_monsters_are_skipped():
+    """Omega's scripted Jin Dahaad/Nerscylla entities are not hunt rows."""
+    doc = sample_doc()
+    window = {
+        "variant": None, "crown": 0, "enrage": {"activations": []},
+        "ailments": [], "hunt_type": 1,
+        "hunt_started_at": "2026-09-06T03:33:30.7334751Z",
+        "hunt_finished_at": "2026-09-06T03:36:12.4631848Z",
+    }
+    doc["monsters"] = [
+        {**window, "id": 34, "max_health": 180000.0, "is_target": True,
+         "health_steps": [{"percentage": 0.9,
+                           "time": "2026-09-06T03:35:00Z"}]},
+        {**window, "id": 30, "max_health": 100000.0, "is_target": False,
+         "health_steps": [{"percentage": 0.0,
+                           "time": "2026-09-06T03:35:00Z"}]},
+        {**window, "id": 9, "max_health": 50000.0, "is_target": False,
+         "health_steps": [{"percentage": 0.0,
+                           "time": "2026-09-06T03:35:00Z"}]},
+    ]
+    payloads = poogie_to_payloads(
+        doc, {34: "Omega Planetes", 30: "Jin Dahaad", 9: "Nerscylla"},
+        "hv", "gv")
+    assert [p["monster_id"] for p, _ in payloads] == [34]
+    assert any("Omega quest side monster" in w
+               for _, warnings in payloads for w in warnings)

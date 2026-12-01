@@ -117,3 +117,40 @@ def test_migrate_is_idempotent():
     finally:
         dbmod.dispose_engine(path)
         Path(path).unlink(missing_ok=True)
+
+
+def test_migrate_v15_hides_omega_side_monsters():
+    """Existing Omega Jin/Nerscylla rows are hidden; real Jin hunts stay."""
+    from datetime import datetime
+
+    from sqlalchemy import create_engine, text
+
+    engine = create_engine("sqlite://", future=True)
+    Base.metadata.create_all(engine)
+    start = datetime(2026, 12, 1, 21, 55, 55)
+    other = datetime(2026, 11, 2, 21, 31, 31)
+    with engine.begin() as conn:
+        conn.execute(text(
+            "INSERT INTO monsters (id, name) VALUES "
+            "(34, 'Omega Planetes'), (30, 'Jin Dahaad'), (9, 'Nerscylla')"))
+        for hid, mid, ts in ((1, 34, start), (2, 30, start), (3, 9, start),
+                             (4, 30, other), (5, 9, other)):
+            conn.execute(text(
+                "INSERT INTO hunts (id, monster_id, started_at, created_at, "
+                "cart_count, cleared, ignored, player_count, is_sos, "
+                "joined_mid_hunt, is_split_quest, hunterpie_version, "
+                "game_version, source) "
+                "VALUES (:id, :mid, :ts, :ts, 0, 1, 0, 1, 0, 0, 1, 't', 'g', "
+                "'hunterpie')"), {"id": hid, "mid": mid, "ts": ts})
+        dbmod._migrate_v15(conn)
+        rows = dict(conn.execute(text(
+            "SELECT id, ignored || ':' || coalesce(ignore_reason, '') || "
+            "':' || coalesce(is_target, -1) FROM hunts")).all())
+        omega_split = conn.execute(text(
+            "SELECT is_split_quest FROM hunts WHERE id = 1")).scalar_one()
+    assert rows[1] == "0::-1"    # Omega stays visible
+    assert omega_split == 0      # Omega is a single-target quest
+    assert rows[2] == "1:quest_target:0"
+    assert rows[3] == "1:quest_target:0"
+    assert rows[4] == "0::-1"    # a real Jin Dahaad hunt is untouched
+    assert rows[5] == "0::-1"    # a real Nerscylla hunt is untouched

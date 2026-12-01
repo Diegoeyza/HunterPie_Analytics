@@ -499,6 +499,13 @@ loss threshold keeps most turf-war bystanders out while still recording a
 monster the party really fought.
 """
 
+# The Omega Planetes quest spawns Jin Dahaad and Nerscylla as scripted arena
+# side entities. The companion reports them with is_target=false, but the
+# old-dump HP heuristic promotes them once Omega has damaged them. They are
+# not hunts; the mod dump contains only Omega, confirming this.
+OMEGA_MONSTER_ID = 34
+OMEGA_SIDE_MONSTER_IDS = frozenset({9, 30})
+
 
 def _min_hp_frac(m: dict) -> float | None:
     """Lowest sampled HP fraction, or None when the monster has no HP data."""
@@ -631,6 +638,7 @@ def poogie_to_payloads(doc: dict, names: dict[int, str],
     out = []
     failed = _quest_failed(doc)
     has_targets = any(_is_quest_target(m) for m in monsters)
+    omega_quest = any(m.get("id") == OMEGA_MONSTER_ID for m in monsters)
 
     def effective_target(m: dict) -> bool:
         """Target identity, repaired for companion dumps that read the
@@ -651,6 +659,12 @@ def poogie_to_payloads(doc: dict, names: dict[int, str],
     if has_targets:
         kept = []
         for m in monsters:
+            if (omega_quest and m.get("id") in OMEGA_SIDE_MONSTER_IDS
+                    and not _is_quest_target(m)):
+                warnings.append(
+                    f"skipping Omega quest side monster id={m['id']} "
+                    "(not a quest target)")
+                continue
             is_target = effective_target(m)
             if is_target:
                 kept.append(m)
