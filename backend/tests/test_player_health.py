@@ -826,3 +826,138 @@ def test_curve_anchors_late_full_monster_hp_at_quest_start():
         SimpleNamespace(ts_offset_seconds=65.0, hp_fraction=0.9),
     ])
     assert hurt == [{"t": 65.0, "hp": 0.9}]
+
+
+def test_dirty_mod_monster_hp_does_not_replace_companion_hp():
+    """A mod HP series with a pointer-switch reset must not win the merge."""
+    from sqlalchemy import select
+
+    from app.ingest import upsert_hunt
+    from app.models import Monster, MonsterHealthStep, Weapon
+
+    start = datetime(2026, 9, 6, 3, 0)
+
+    def seed(s):
+        s.add_all([Monster(id=31, name="Xu Wu"),
+                   Weapon(id=6, name="HuntingHorn",
+                          weapon_type="HuntingHorn")])
+        s.flush()
+        companion = health_payload(start, source="hunterpie",
+                                   with_health=False, external="pie-dirty-hp")
+        companion["hp_steps"] = [
+            {"ts_offset_seconds": 55.0, "hp_fraction": 0.95},
+            {"ts_offset_seconds": 80.0, "hp_fraction": 0.85},
+        ]
+        upsert_hunt(s, companion)
+
+    _, s, path = make_client(seed)
+    try:
+        mod = health_payload(start, source="reframework",
+                             with_health=False, external="rf-dirty-hp")
+        mod["hp_steps"] = [
+            {"ts_offset_seconds": 0.0, "hp_fraction": 1.0},
+            {"ts_offset_seconds": 5.0, "hp_fraction": 0.4},
+            {"ts_offset_seconds": 6.0, "hp_fraction": 0.9},  # reset
+            {"ts_offset_seconds": 7.0, "hp_fraction": 0.8},
+        ]
+        upsert_hunt(s, mod)
+        rows = s.execute(
+            select(MonsterHealthStep)
+            .order_by(MonsterHealthStep.ts_offset_seconds)
+        ).scalars().all()
+        assert [(round(r.ts_offset_seconds), r.hp_fraction) for r in rows] == [
+            (55, 0.95), (80, 0.85)]
+    finally:
+        s.close()
+        dispose_engine(path)
+        os.unlink(path)
+
+
+def test_sleep_heal_under_five_percent_is_allowed():
+    """A <=5% rise (the monster healing while asleep) is not a pointer switch."""
+    from sqlalchemy import select
+
+    from app.ingest import upsert_hunt
+    from app.models import Monster, MonsterHealthStep, Weapon
+
+    start = datetime(2026, 9, 6, 3, 0)
+
+    def seed(s):
+        s.add_all([Monster(id=31, name="Xu Wu"),
+                   Weapon(id=6, name="HuntingHorn",
+                          weapon_type="HuntingHorn")])
+        s.flush()
+        companion = health_payload(start, source="hunterpie",
+                                   with_health=False, external="pie-heal-hp")
+        companion["hp_steps"] = [
+            {"ts_offset_seconds": 55.0, "hp_fraction": 0.90},
+            {"ts_offset_seconds": 80.0, "hp_fraction": 0.85},
+        ]
+        upsert_hunt(s, companion)
+
+    _, s, path = make_client(seed)
+    try:
+        mod = health_payload(start, source="reframework",
+                             with_health=False, external="rf-heal-hp")
+        mod["hp_steps"] = [
+            {"ts_offset_seconds": 0.0, "hp_fraction": 1.0},
+            {"ts_offset_seconds": 5.0, "hp_fraction": 0.95},
+            {"ts_offset_seconds": 10.0, "hp_fraction": 0.99},  # +4% heal
+            {"ts_offset_seconds": 15.0, "hp_fraction": 0.97},
+        ]
+        upsert_hunt(s, mod)
+        rows = s.execute(
+            select(MonsterHealthStep)
+            .order_by(MonsterHealthStep.ts_offset_seconds)
+        ).scalars().all()
+        assert rows[0].ts_offset_seconds == 0.0
+        assert any(round(r.ts_offset_seconds) == 10 and r.hp_fraction == 0.99
+                   for r in rows)
+    finally:
+        s.close()
+        dispose_engine(path)
+        os.unlink(path)
+
+
+def test_companion_refresh_drops_dirty_saved_mod_hp():
+    """Reverse order: don't preserve a reset-prone mod curve; use companion HP."""
+    from sqlalchemy import select
+
+    from app.ingest import upsert_hunt
+    from app.models import Monster, MonsterHealthStep, Weapon
+
+    start = datetime(2026, 9, 6, 3, 0)
+
+    def seed(s):
+        s.add_all([Monster(id=31, name="Xu Wu"),
+                   Weapon(id=6, name="HuntingHorn",
+                          weapon_type="HuntingHorn")])
+        s.flush()
+        mod = health_payload(start, source="reframework",
+                             with_health=False, external="rf-dirty-refresh")
+        mod["hp_steps"] = [
+            {"ts_offset_seconds": 0.0, "hp_fraction": 1.0},
+            {"ts_offset_seconds": 5.0, "hp_fraction": 0.4},
+            {"ts_offset_seconds": 6.0, "hp_fraction": 0.9},  # reset
+        ]
+        upsert_hunt(s, mod)
+
+    _, s, path = make_client(seed)
+    try:
+        companion = health_payload(start, source="hunterpie",
+                                   with_health=False, external="pie-clean-refresh")
+        companion["hp_steps"] = [
+            {"ts_offset_seconds": 55.0, "hp_fraction": 0.95},
+            {"ts_offset_seconds": 80.0, "hp_fraction": 0.85},
+        ]
+        upsert_hunt(s, companion)
+        rows = s.execute(
+            select(MonsterHealthStep)
+            .order_by(MonsterHealthStep.ts_offset_seconds)
+        ).scalars().all()
+        assert [(round(r.ts_offset_seconds), r.hp_fraction) for r in rows] == [
+            (55, 0.95), (80, 0.85)]
+    finally:
+        s.close()
+        dispose_engine(path)
+        os.unlink(path)

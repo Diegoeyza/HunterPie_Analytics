@@ -86,6 +86,16 @@ def _shift_payload_offsets(payload: dict, delta: float) -> None:
 
 #: Two HP samples this close are the same instant from the two clocks.
 HP_MERGE_TOLERANCE_S = 2.0
+#: Monster HP can tick up a little while the monster sleeps/heals; a larger
+#: rise is a pointer switch (another monster / reset), not a heal.
+HP_UP_TOLERANCE = 0.05
+
+
+def _hp_is_sane(points: list[tuple[float, float]],
+                tolerance: float = HP_UP_TOLERANCE) -> bool:
+    """True when an HP series never rises by more than a small heal tick."""
+    return all(float(b) <= float(a) + tolerance
+               for (_, a), (_, b) in zip(points, points[1:]))
 
 
 def _merge_monster_hp(primary: list[tuple[float, float]],
@@ -96,7 +106,9 @@ def _merge_monster_hp(primary: list[tuple[float, float]],
 
     The mod samples at 1 Hz; the companion polls sparsely and can start late.
     Keeping the companion points that don't overlap fills any gap in the mod
-    curve without doubling samples at the same instant.
+    curve without doubling samples at the same instant. Any point that would
+    jump up by more than a sleep-heal tick is dropped, so a dirty secondary
+    curve can't introduce a fake reset.
     """
     merged = [(float(t), float(hp)) for t, hp in primary]
     for t, hp in secondary:
@@ -104,7 +116,12 @@ def _merge_monster_hp(primary: list[tuple[float, float]],
             continue
         merged.append((float(t), float(hp)))
     merged.sort(key=lambda point: point[0])
-    return merged
+    clean: list[tuple[float, float]] = []
+    for t, hp in merged:
+        if clean and hp > clean[-1][1] + HP_UP_TOLERANCE:
+            continue
+        clean.append((t, hp))
+    return clean
 
 
 def _replace_monster_hp(session: Session, hunt, points: list[tuple[float, float]]) -> None:
@@ -951,9 +968,15 @@ def _refresh_from_hunterpie(session: Session, hunt: Hunt, payload: dict,
         if saved_monster_hp:
             companion_hp = [(h["ts_offset_seconds"], h["hp_fraction"])
                             for h in payload.get("hp_steps") or []]
-            _replace_monster_hp(
-                session, hunt,
-                _merge_monster_hp(saved_monster_hp, companion_hp))
+            if _hp_is_sane(saved_monster_hp):
+                points = _merge_monster_hp(saved_monster_hp, companion_hp)
+            elif companion_hp:
+                # The saved mod curve contains a pointer switch/reset; the
+                # companion's curve is the only trustworthy series left.
+                points = _merge_monster_hp(companion_hp, [])
+            else:
+                points = saved_monster_hp
+            _replace_monster_hp(session, hunt, points)
         if dropped_lead:
             _clip_pre_quest(session, hunt.id)
         session.commit()
@@ -1060,7 +1083,7 @@ def _enrich_from_reframework(session: Session, hunt: Hunt,
     # the companion's, keeping companion points that fill mod gaps.
     mod_monster_hp = [(h["ts_offset_seconds"], h["hp_fraction"])
                       for h in payload.get("hp_steps") or []]
-    if mod_monster_hp:
+    if mod_monster_hp and _hp_is_sane(mod_monster_hp):
         stored_hp = [(r.ts_offset_seconds, r.hp_fraction) for r in session.execute(
             select(MonsterHealthStep)
             .where(MonsterHealthStep.hunt_id == hunt.id)
