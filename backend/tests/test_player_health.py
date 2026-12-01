@@ -713,3 +713,96 @@ def test_purge_mod_abnormalities_removes_only_mod_only_hunts():
         s.close()
         dispose_engine(path)
         os.unlink(path)
+
+
+def test_mod_monster_hp_is_kept_when_companion_enriches():
+    """The companion's HP poll is sparse and can start mid-fight; the mod's
+    1 Hz curve from t=0 must win the refresh instead of being discarded."""
+    from sqlalchemy import select
+
+    from app.ingest import upsert_hunt
+    from app.models import Monster, MonsterHealthStep, Weapon
+
+    start = datetime(2026, 9, 6, 3, 0)
+
+    def seed(s):
+        s.add_all([Monster(id=31, name="Xu Wu"),
+                   Weapon(id=6, name="HuntingHorn",
+                          weapon_type="HuntingHorn")])
+        s.flush()
+        companion = health_payload(start, source="hunterpie",
+                                   with_health=False, external="pie-monster-hp")
+        companion["hp_steps"] = [
+            {"ts_offset_seconds": 30.0, "hp_fraction": 0.97},
+            {"ts_offset_seconds": 55.0, "hp_fraction": 0.95},
+            {"ts_offset_seconds": 80.0, "hp_fraction": 0.85},
+        ]
+        upsert_hunt(s, companion)
+
+    _, s, path = make_client(seed)
+    try:
+        mod = health_payload(start, source="reframework",
+                             with_health=False, external="rf-monster-hp")
+        mod["hp_steps"] = [
+            {"ts_offset_seconds": 0.0, "hp_fraction": 1.0},
+            {"ts_offset_seconds": 5.0, "hp_fraction": 0.99},
+            {"ts_offset_seconds": 56.0, "hp_fraction": 0.96},
+            {"ts_offset_seconds": 81.0, "hp_fraction": 0.86},
+        ]
+        upsert_hunt(s, mod)
+        rows = s.execute(
+            select(MonsterHealthStep)
+            .order_by(MonsterHealthStep.ts_offset_seconds)
+        ).scalars().all()
+        # Mod points win where the clocks overlap; the companion-only point at
+        # 30 s fills the gap.
+        assert [round(r.ts_offset_seconds) for r in rows] == [0, 5, 30, 56, 81]
+        assert rows[0].hp_fraction == 1.0
+    finally:
+        s.close()
+        dispose_engine(path)
+        os.unlink(path)
+
+
+def test_companion_refresh_keeps_mod_monster_hp():
+    """Reverse order: a companion refresh of a mod-created hunt must not
+    replace the dense mod curve with its sparse poll."""
+    from sqlalchemy import select
+
+    from app.ingest import upsert_hunt
+    from app.models import Monster, MonsterHealthStep, Weapon
+
+    start = datetime(2026, 9, 6, 3, 0)
+
+    def seed(s):
+        s.add_all([Monster(id=31, name="Xu Wu"),
+                   Weapon(id=6, name="HuntingHorn",
+                          weapon_type="HuntingHorn")])
+        s.flush()
+        mod = health_payload(start, source="reframework",
+                             with_health=False, external="rf-monster-hp")
+        mod["hp_steps"] = [
+            {"ts_offset_seconds": float(t), "hp_fraction": 1.0 - t / 100.0}
+            for t in range(0, 25, 5)
+        ]
+        upsert_hunt(s, mod)
+
+    _, s, path = make_client(seed)
+    try:
+        companion = health_payload(start, source="hunterpie",
+                                   with_health=False, external="pie-monster-hp")
+        companion["hp_steps"] = [
+            {"ts_offset_seconds": 12.0, "hp_fraction": 0.88},
+            {"ts_offset_seconds": 18.0, "hp_fraction": 0.82},
+        ]
+        upsert_hunt(s, companion)
+        rows = s.execute(
+            select(MonsterHealthStep)
+            .order_by(MonsterHealthStep.ts_offset_seconds)
+        ).scalars().all()
+        assert rows[0].ts_offset_seconds == 0.0
+        assert len(rows) >= 5
+    finally:
+        s.close()
+        dispose_engine(path)
+        os.unlink(path)

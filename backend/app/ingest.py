@@ -84,6 +84,39 @@ def _shift_payload_offsets(payload: dict, delta: float) -> None:
             x["finished_at_offset"] += delta
 
 
+#: Two HP samples this close are the same instant from the two clocks.
+HP_MERGE_TOLERANCE_S = 2.0
+
+
+def _merge_monster_hp(primary: list[tuple[float, float]],
+                      secondary: list[tuple[float, float]],
+                      tolerance: float = HP_MERGE_TOLERANCE_S,
+                      ) -> list[tuple[float, float]]:
+    """Union two monster-HP curves, preferring ``primary`` when they overlap.
+
+    The mod samples at 1 Hz; the companion polls sparsely and can start late.
+    Keeping the companion points that don't overlap fills any gap in the mod
+    curve without doubling samples at the same instant.
+    """
+    merged = [(float(t), float(hp)) for t, hp in primary]
+    for t, hp in secondary:
+        if any(abs(float(t) - mt) <= tolerance for mt, _ in merged):
+            continue
+        merged.append((float(t), float(hp)))
+    merged.sort(key=lambda point: point[0])
+    return merged
+
+
+def _replace_monster_hp(session: Session, hunt, points: list[tuple[float, float]]) -> None:
+    """Replace a hunt's monster-HP samples with an already-merged curve."""
+    session.execute(delete(MonsterHealthStep).where(
+        MonsterHealthStep.hunt_id == hunt.id))
+    for ts, hp in points:
+        session.add(MonsterHealthStep(
+            hunt_id=hunt.id, monster_id=hunt.monster_id,
+            ts_offset_seconds=ts, hp_fraction=hp))
+
+
 #: Quest accept → first in-quest sample. The companion's clock starts when the
 #: quest is accepted (it keeps sampling through the loading screen), the mod's
 #: first sample is the real quest start. Observed lead: median ~11s, p90 ~20s.
@@ -897,6 +930,15 @@ def _refresh_from_hunterpie(session: Session, hunt: Hunt, payload: dict,
         ) for r in session.execute(
             select(PlayerHealthStep)
             .where(PlayerHealthStep.hunt_id == hunt.id)).scalars().all()]
+        # The mod's 1 Hz monster-HP curve is denser and starts at quest time;
+        # the companion's sparse poll can start mid-fight once its pre-quest
+        # full-HP sample is clipped. Keep the mod curve across the refresh.
+        saved_monster_hp = [(
+            r.ts_offset_seconds, r.hp_fraction,
+        ) for r in session.execute(
+            select(MonsterHealthStep)
+            .where(MonsterHealthStep.hunt_id == hunt.id)
+            .order_by(MonsterHealthStep.ts_offset_seconds)).scalars().all()]
         _delete_children(session, hunt.id)
         session.flush()
         _insert_children(session, hunt, payload, now, warnings, cache,
@@ -906,6 +948,12 @@ def _refresh_from_hunterpie(session: Session, hunt: Hunt, payload: dict,
             session.add(PlayerHealthStep(
                 hunt_id=hunt.id, player_id=pid, ts_offset_seconds=ts,
                 hp_fraction=hp, red_fraction=red, max_hp=mx))
+        if saved_monster_hp:
+            companion_hp = [(h["ts_offset_seconds"], h["hp_fraction"])
+                            for h in payload.get("hp_steps") or []]
+            _replace_monster_hp(
+                session, hunt,
+                _merge_monster_hp(saved_monster_hp, companion_hp))
         if dropped_lead:
             _clip_pre_quest(session, hunt.id)
         session.commit()
@@ -1006,6 +1054,21 @@ def _enrich_from_reframework(session: Session, hunt: Hunt,
                 red_fraction=h.get("red_fraction"),
                 max_hp=h.get("max_hp")))
             changed = True
+    # The companion owns damage, but the mod's 1 Hz monster-HP samples are
+    # denser and start at quest time; the companion's sparse poll can leave
+    # the HP line starting a minute into the fight. Merge the mod curve over
+    # the companion's, keeping companion points that fill mod gaps.
+    mod_monster_hp = [(h["ts_offset_seconds"], h["hp_fraction"])
+                      for h in payload.get("hp_steps") or []]
+    if mod_monster_hp:
+        stored_hp = [(r.ts_offset_seconds, r.hp_fraction) for r in session.execute(
+            select(MonsterHealthStep)
+            .where(MonsterHealthStep.hunt_id == hunt.id)
+            .order_by(MonsterHealthStep.ts_offset_seconds)).scalars().all()]
+        _replace_monster_hp(
+            session, hunt,
+            _merge_monster_hp(mod_monster_hp, stored_hp))
+        changed = True
     if changed:
         hunt.player_count = max(1, sum(
             1 for hp in hp_by_name.values() if not hp.is_supporter))
