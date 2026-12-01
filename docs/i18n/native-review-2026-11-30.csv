@@ -1,0 +1,31 @@
+﻿award_id,english_name,current_japanese_name,official_japanese_name,official_japanese_description,review_status
+0,Support All-Star,サポートオールスター,助太刀の達人,仲間への強化・回復回数,Update
+1,Ailment Master,状態異常マスター,状態異常の達人,モンスターへの 状態異常・罠発動回数,Update
+2,Dizzy Pro,スタンのプロ,ふらふら,モンスターを気絶させた回数,Update
+3,Target Destroyer,ターゲットデストロイヤー,ねらい上手,部位破壊数,Update
+4,Established Hunter,一流ハンター,ベテランハンター,メインターゲットの 大型モンスターに与えたダメージ,Update
+5,Master Mounter,乗りマスター,乗り名人,乗り成功数,Update
+6,Treasure Hunter,トレジャーハンター,お宝ハンター,レア回収数,Update
+7,Field Researcher,フィールドリサーチャー,痕跡コレクター,痕跡回収数,Update
+8,Slinger Sniper,スリンガースナイパー,スリンガー使い,スリンガー発射回数,Update
+9,Survival Expert,サバイバルエキスパート,自然の知恵,環境生物・植物 活用回数,Update
+10,Tool Specialist,ツールスペシャリスト,特殊装具使い,特殊装具の使用時間,Update
+11,BBQ King,BBQキング,肉焼きマスター,肉焼き回数,Update
+12,Master Angler,釣りマスター,釣り名人,釣り成功数,Update
+13,Beast Master,ビーストマスター,いきもの係り,環境生物捕獲数,Update
+14,Stealth Hunter,ステルスハンター,隠れ上手,隠れ成功数,Update
+15,Gathering Maniac,採取マニア,採集マニア,採集回数,Update
+16,Item Addict,アイテム中毒,アイテム大好き,アイテム使用数,Update
+17,Obsessed Observer,執念の観察者,観察マニア,フォトモードで記録した回数,Update
+18,Hit 'Em Where It Hurts!,弱点を突け！,狙い討ち,傷口への集中弱点攻撃を成功させた回数,Update
+19,Beautiful Bombardier,美しき爆撃手,芸術点ボマー,大タル爆弾を転がしてモンスターに当てた回数,Update
+20,Social Butterfly,社交界の蝶,お話好き,コミュニケーションをとった回数,Update
+21,Small Game Monster Hunter,小物モンスターハンター,小型モンスターハンター,小型モンスターの討伐数,Update
+22,Slinger Savant,スリンガーの天才,スリンガーの探究者,スリンガー弾で、モンスターの 弱点属性を突いたり特殊な反応を 発生させたりした回数,Update
+23,Seikret Sidestep,セクレトステップ,セクレトステップ,セクレト回避をした回数,Keep
+24,Perfect Counters,パーフェクトカウンター,ジャストな反撃,相殺に成功した回数,Update
+25,Glide Master,滑空マスター,グライドマスター,セクレトで滑空した時間,Update
+26,Dual Wielder,二刀流,二刀流,セクレトの武器鞄で 武器を変更し狩猟に臨んだ回数,Keep
+27,Assassination,暗殺,アサシネイション,奇襲攻撃に成功した回数,Update
+28,Weak Point,弱点,ウィークポイント,弱点への特殊攻撃に成功した回数,Update
+29,Clasher,激突王,激突,鍔迫り合いを発生させた回数,Update

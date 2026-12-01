@@ -54,10 +54,11 @@ def test_no_duplicate_keys():
 
 
 def test_top_level_shape():
-    """Exactly the three tables the dashboard imports."""
+    """Exactly the tables the dashboard imports."""
     data = _data()
 
-    assert set(data) == {"monsters", "abnormalities", "awards"}
+    assert set(data) == {"monsters", "abnormalities", "awards",
+                         "award_descriptions"}
     assert all(isinstance(table, dict) for table in data.values())
 
 
@@ -106,8 +107,8 @@ def test_abnormality_names_are_japanese():
 def test_awards_block_is_present():
     """Awards stay hand-maintained: id -> name, complete or empty.
 
-    Empty until the native reviewer supplies the 30 in-game names; a partial
-    table would silently mix languages, so it must be all-or-nothing.
+    The native review supplied all 30 quest-results names; a partial table
+    would silently mix languages, so it must stay all-or-nothing.
     """
     awards = _data()["awards"]
 
@@ -115,3 +116,14 @@ def test_awards_block_is_present():
     assert all(isinstance(key, str) and isinstance(value, str) for key, value in awards.items())
     assert len(awards) in (0, 30), f"awards table has {len(awards)} entries; expected 0 or 30"
     assert all(value.strip() and _has_non_ascii(value) for value in awards.values())
+
+
+def test_award_descriptions_match_the_names():
+    """Every award has the quest-results explanation, in Japanese."""
+    data = _data()
+    descriptions = data["award_descriptions"]
+
+    assert set(descriptions) == set(data["awards"])
+    assert len(descriptions) == 30
+    assert all(value.strip() and _has_non_ascii(value)
+               for value in descriptions.values())

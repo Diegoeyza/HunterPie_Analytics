@@ -9,7 +9,7 @@ import { useFilterOptions } from "../useFilterOptions";
 import EmptyState from "../EmptyState";
 import { fmtAward } from "../../lib/format";
 import { t as tr, useT } from "@/lib/i18n";
-import { awardName } from "@/lib/names";
+import { awardExplain, awardName } from "@/lib/names";
 import type { Highlights, HighlightLeader, DamageShareRow } from "../../lib/api";
 
 const makeLeaderColumns = (unit: number, t: typeof tr): ColumnDef<HighlightLeader>[] => [
@@ -147,7 +147,9 @@ export default function HighlightsView({ scope, weaponName, partySize, includeFa
                 </select>
               </label>
             </div>
-            {selected?.explain && <p className="blurb">{selected.explain}</p>}
+            {selected?.explain && (
+              <p className="blurb">{awardExplain(selected.id, selected.explain)}</p>
+            )}
             {selected && (
               <DataTable
                 data={selected.leaders}

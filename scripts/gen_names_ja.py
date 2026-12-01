@@ -18,7 +18,8 @@ Join rules (all vocabulary is borrowed from HunterPie, MIT licensed):
   the English display name from ``backend/app/abnormalities.py``, find the
   ``en-us.xml`` entry with that ``String``, and reuse its id in ``ja-jp.xml``.
   At least 95% of ``ABNORMALITY_NAMES`` must resolve.
-* awards -- hand-maintained; copied verbatim from the existing output file.
+* awards -- hand-maintained names and quest-results descriptions; copied
+  verbatim from the existing output file.
 
 Only the standard library is used. Pinned upstream vocabulary:
     HunterPie (https://github.com/HunterPie/HunterPie), MIT License,
@@ -180,10 +181,14 @@ def build(
         )
 
     awards = dict((existing or {}).get("awards") or {})
+    award_descriptions = dict(
+        (existing or {}).get("award_descriptions") or {}
+    )
     document = {
         "monsters": dict(sorted(monsters.items())),
         "abnormalities": dict(sorted(abnormalities.items())),
         "awards": dict(sorted(awards.items())),
+        "award_descriptions": dict(sorted(award_descriptions.items())),
     }
     stats = {
         "monsters": len(monsters),
@@ -205,7 +210,7 @@ def _diff(old_text: str, new_text: str) -> list[str]:
         return ["existing file is not valid JSON"]
     new = json.loads(new_text)
     summary: list[str] = []
-    for section in ("monsters", "abnormalities", "awards"):
+    for section in ("monsters", "abnormalities", "awards", "award_descriptions"):
         before, after = old.get(section, {}), new.get(section, {})
         added = sorted(set(after) - set(before))
         removed = sorted(set(before) - set(after))

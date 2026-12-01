@@ -8,7 +8,7 @@ import {
 } from "recharts";
 import { seriesColor, type AppSettings, type HuntSummary, type HuntHighlights } from "../../lib/api";
 import { t as tr, useT } from "@/lib/i18n";
-import { awardName, monsterName, weaponTypeName } from "@/lib/names";
+import { awardExplain, awardName, monsterName, weaponTypeName } from "@/lib/names";
 import { fmtAward, fmtClearTime, fmtDateTime, fmtDps, fmtInt, fmtPct, fmtTime } from "../../lib/format";
 import { type Metric, computeDps, smoothDps, computeBurst } from "../../lib/metrics";
 import { ApiState, useApi } from "../../lib/useApi";
@@ -407,7 +407,7 @@ function HuntPopup({ hunt, onClose }: { hunt: HuntSummary; onClose: () => void }
                       <tbody>
                         {highlights.awards.map((a) => (
                           <tr key={a.id}>
-                            <td title={a.explain ?? undefined}>{awardName(a.id, a.name)}</td>
+                            <td title={awardExplain(a.id, a.explain) || undefined}>{awardName(a.id, a.name)}</td>
                             {highlights.players.map((p) => {
                               const e = p.awards.find((x) => x.id === a.id);
                               return (

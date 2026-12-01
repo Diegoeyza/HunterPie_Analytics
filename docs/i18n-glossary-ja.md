@@ -84,42 +84,42 @@ Sources, in priority order:
 
 The 30 results-screen awards are captured in the language the game was running
 in, so a Japanese game already produces Japanese names for new hunts, while
-hunts recorded on an English game keep English names. The right-hand column
-below is the checked-in table (`dashboard/locales/ja/data.json`, `awards`):
-**literal first-pass translations, not verified against the game.** Please
-correct any that differ from the in-game wording — replace the row's value in
-the JSON (all 30 at once, never partially) and re-run
-`python scripts/gen_names_ja.py`:
+hunts recorded on an English game keep English names. The checked-in table
+(`dashboard/locales/ja/data.json`, `awards` and `award_descriptions`) uses the
+game's quest-results wording from the native review
+([`native-review-2026-11-30.csv`](native-review-2026-11-30.csv)). To correct one,
+replace **all 30 at once** (never partially), update `award_descriptions` too,
+and re-run `python scripts/gen_names_ja.py`:
 
-| id | English (captured) | 日本語（ゲーム内表記） |
-| --- | --- | --- |
-| 0 | Support All-Star | サポートオールスター |
-| 1 | Ailment Master | 状態異常マスター |
-| 2 | Dizzy Pro | スタンのプロ |
-| 3 | Target Destroyer | ターゲットデストロイヤー |
-| 4 | Established Hunter | 一流ハンター |
-| 5 | Master Mounter | 乗りマスター |
-| 6 | Treasure Hunter | トレジャーハンター |
-| 7 | Field Researcher | フィールドリサーチャー |
-| 8 | Slinger Sniper | スリンガースナイパー |
-| 9 | Survival Expert | サバイバルエキスパート |
-| 10 | Tool Specialist | ツールスペシャリスト |
-| 11 | BBQ King | BBQキング |
-| 12 | Master Angler | 釣りマスター |
-| 13 | Beast Master | ビーストマスター |
-| 14 | Stealth Hunter | ステルスハンター |
-| 15 | Gathering Maniac | 採取マニア |
-| 16 | Item Addict | アイテム中毒 |
-| 17 | Obsessed Observer | 執念の観察者 |
-| 18 | Hit 'Em Where It Hurts! | 弱点を突け！ |
-| 19 | Beautiful Bombardier | 美しき爆撃手 |
-| 20 | Social Butterfly | 社交界の蝶 |
-| 21 | Small Game Monster Hunter | 小物モンスターハンター |
-| 22 | Slinger Savant | スリンガーの天才 |
-| 23 | Seikret Sidestep | セクレトステップ |
-| 24 | Perfect Counters | パーフェクトカウンター |
-| 25 | Glide Master | 滑空マスター |
-| 26 | Dual Wielder | 二刀流 |
-| 27 | Assassination | 暗殺 |
-| 28 | Weak Point | 弱点 |
-| 29 | Clasher | 激突王 |
+| id | English (captured) | 日本語（ゲーム内表記） | 説明（ゲーム内表記） |
+| --- | --- | --- | --- |
+| 0 | Support All-Star | 助太刀の達人 | 仲間への強化・回復回数 |
+| 1 | Ailment Master | 状態異常の達人 | モンスターへの 状態異常・罠発動回数 |
+| 2 | Dizzy Pro | ふらふら | モンスターを気絶させた回数 |
+| 3 | Target Destroyer | ねらい上手 | 部位破壊数 |
+| 4 | Established Hunter | ベテランハンター | メインターゲットの 大型モンスターに与えたダメージ |
+| 5 | Master Mounter | 乗り名人 | 乗り成功数 |
+| 6 | Treasure Hunter | お宝ハンター | レア回収数 |
+| 7 | Field Researcher | 痕跡コレクター | 痕跡回収数 |
+| 8 | Slinger Sniper | スリンガー使い | スリンガー発射回数 |
+| 9 | Survival Expert | 自然の知恵 | 環境生物・植物 活用回数 |
+| 10 | Tool Specialist | 特殊装具使い | 特殊装具の使用時間 |
+| 11 | BBQ King | 肉焼きマスター | 肉焼き回数 |
+| 12 | Master Angler | 釣り名人 | 釣り成功数 |
+| 13 | Beast Master | いきもの係り | 環境生物捕獲数 |
+| 14 | Stealth Hunter | 隠れ上手 | 隠れ成功数 |
+| 15 | Gathering Maniac | 採集マニア | 採集回数 |
+| 16 | Item Addict | アイテム大好き | アイテム使用数 |
+| 17 | Obsessed Observer | 観察マニア | フォトモードで記録した回数 |
+| 18 | Hit 'Em Where It Hurts! | 狙い討ち | 傷口への集中弱点攻撃を成功させた回数 |
+| 19 | Beautiful Bombardier | 芸術点ボマー | 大タル爆弾を転がしてモンスターに当てた回数 |
+| 20 | Social Butterfly | お話好き | コミュニケーションをとった回数 |
+| 21 | Small Game Monster Hunter | 小型モンスターハンター | 小型モンスターの討伐数 |
+| 22 | Slinger Savant | スリンガーの探究者 | スリンガー弾で、モンスターの 弱点属性を突いたり特殊な反応を 発生させたりした回数 |
+| 23 | Seikret Sidestep | セクレトステップ | セクレト回避をした回数 |
+| 24 | Perfect Counters | ジャストな反撃 | 相殺に成功した回数 |
+| 25 | Glide Master | グライドマスター | セクレトで滑空した時間 |
+| 26 | Dual Wielder | 二刀流 | セクレトの武器鞄で 武器を変更し狩猟に臨んだ回数 |
+| 27 | Assassination | アサシネイション | 奇襲攻撃に成功した回数 |
+| 28 | Weak Point | ウィークポイント | 弱点への特殊攻撃に成功した回数 |
+| 29 | Clasher | 激突 | 鍔迫り合いを発生させた回数 |

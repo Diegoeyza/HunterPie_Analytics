@@ -63,7 +63,8 @@ md.push("Flag anything that reads unnaturally in the game's own vocabulary. Plac
 md.push("like `{n}` are filled by the app and must stay in the string.");
 md.push("");
 md.push("Terminology source for data names: the game's own text (monsters and skills) and");
-md.push("kiranico (verification). Quest award names are a literal first pass and most need your review.");
+md.push("kiranico (verification). Quest award names and explanations come from the game's");
+md.push("quest results screen (native review, 2026-11).");
 md.push("");
 
 const csv = [["area", "key", "english", "japanese", "source"].map(csvEsc).join(",")];
@@ -108,16 +109,17 @@ try {
   const data = JSON.parse(readFileSync(join(dashboard, "locales", "ja", "data.json"), "utf8"));
   const awards = data.awards ?? {};
   if (Object.keys(awards).length > 0) {
-    md.push("## Quest awards (literal first pass — needs review)");
+    md.push("## Quest awards (official Japanese)");
     md.push("");
-    md.push("Please replace the 日本語 column with the wording on the quest results screen.");
+    md.push("Names and explanations from the game's quest results screen (native review).");
     md.push("Award names are keyed by id, so a correction also applies to past hunts.");
     md.push("");
-    md.push("| id | English (captured) | 日本語（初版） | your correction |");
+    md.push("| id | English (captured) | 日本語 | explanation (official) |");
     md.push("| --- | --- | --- | --- |");
+    const descriptions = data.award_descriptions ?? {};
     for (const [id, ja] of Object.entries(awards)) {
-      md.push(`| ${id} | ${esc(AWARD_EN[id] ?? "")} | ${esc(ja)} |  |`);
-      csv.push(["award", id, AWARD_EN[id] ?? "", ja, "literal first pass"].map(csvEsc).join(","));
+      md.push(`| ${id} | ${esc(AWARD_EN[id] ?? "")} | ${esc(ja)} | ${esc(descriptions[id] ?? "")} |`);
+      csv.push(["award", id, AWARD_EN[id] ?? "", ja, "official"].map(csvEsc).join(","));
     }
     md.push("");
   }

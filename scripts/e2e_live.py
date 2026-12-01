@@ -245,7 +245,7 @@ def run(p: Runner) -> None:
         page.screenshot(path=str(p.shots / "05b-awards-popover-ja.png"), full_page=True)
         multiselect.first.locator("summary").click()
         page.wait_for_timeout(300)
-    ja_awards = [a for a in ("サポートオールスター", "パーフェクトカウンター", "激突王", "弱点を突け！")
+    ja_awards = [a for a in ("助太刀の達人", "ジャストな反撃", "激突", "狙い討ち")
                  if p.has_ja(a)]
     check("highlights", "award names are Japanese", len(ja_awards) >= 2, ", ".join(ja_awards))
     p.shot("05-highlights-ja")
@@ -386,8 +386,8 @@ def run(p: Runner) -> None:
         page.locator(".settings-page button.link-button").first.click()
         page.wait_for_timeout(700)
         notes = page.locator("[role=dialog], .modal").first.inner_text()
-        check("settings", "What's new shows v1.3.1 notes",
-              "v1.3.1" in notes and "武器名" in notes, notes.splitlines()[0][:40])
+        check("settings", "What's new shows v1.3.2 notes",
+              "v1.3.2" in notes and "褒賞名" in notes, notes.splitlines()[0][:40])
         p.shot("11-whats-new-ja")
         page.keyboard.press("Escape")
         page.wait_for_timeout(300)

@@ -9,7 +9,8 @@ Flag anything that reads unnaturally in the game's own vocabulary. Placeholders
 like `{n}` are filled by the app and must stay in the string.
 
 Terminology source for data names: the game's own text (monsters and skills) and
-kiranico (verification). Quest award names are a literal first pass and most need your review.
+kiranico (verification). Quest award names and explanations come from the game's
+quest results screen (native review, 2026-11).
 
 ## App shell, top bar, data-source note, generic buttons
 <sub>locales/*/common.json · 24 strings</sub>
@@ -108,7 +109,7 @@ kiranico (verification). Quest award names are a literal first pass and most nee
 | `scope.search.noMatches` | no matches | 一致なし |  |
 
 ## Settings dialog, update pill, mod pill, What's new
-<sub>locales/*/settings.json · 88 strings</sub>
+<sub>locales/*/settings.json · 92 strings</sub>
 
 | key | English | 日本語 | source |
 | --- | --- | --- | --- |
@@ -133,6 +134,10 @@ kiranico (verification). Quest award names are a literal first pass and most nee
 | `changelog.1.3.1.1` | HuntDumper 0.12.8 resolves the name from the weapon id instead. Old hunts keep the name they recorded, so those placeholder entries are dropped and the hunt shows its weapon class. | HuntDumper 0.12.8 では武器IDから名前を解決します。過去の狩りは記録時の名前が残るため、プレースホルダーの項目は削除し、武器種を表示します。 |  |
 | `changelog.1.3.1.2` | If the mod pill asks you to reinstall, update HuntDumper to 0.12.8. Your existing hunts stay as they are. | MODの再インストールを求められたら、HuntDumper 0.12.8 に更新してください。既存の狩りはそのまま残ります。 |  |
 | `changelog.1.3.1.title` | Weapon names | 武器名 |  |
+| `changelog.1.3.2.0` | The native review of the Japanese UI is in: the 30 quest-award names now use the quest results wording (Support All-Star is 助太刀の達人, Dizzy Pro is ふらふら, and so on). | 日本語UIのネイティブレビューを反映し、クエスト褒賞30件の名称をゲーム内の表記に合わせました（サポートオールスター → 助太刀の達人、スタンのプロ → ふらふら など）。 |  |
+| `changelog.1.3.2.1` | Each award's explanation under the leaderboard is now the in-game Japanese text as well. | ランキングの下に表示される褒賞の説明も、ゲーム内の日本語テキストになりました。 |  |
+| `changelog.1.3.2.2` | Bundles HuntDumper 0.12.8 — no mod change in this release. | HuntDumper 0.12.8 を同梱しています（このリリースではMODの変更はありません）。 |  |
+| `changelog.1.3.2.title` | Japanese award names | 褒賞名（日本語） |  |
 | `settings.checkUpdates` | Check for updates | アップデートを確認 |  |
 | `settings.checkUpdatesHint` | Asks GitHub for the latest release so the app can update itself in place. Off = no network requests at all. | GitHub に最新リリースを問い合わせ、アプリをその場で更新できるようにします。オフにするとネットワーク通信は一切行いません。 |  |
 | `settings.data` | Data | データ |  |
@@ -698,40 +703,40 @@ kiranico (verification). Quest award names are a literal first pass and most nee
 | `unit.element` | el | 属性 |  |
 | `unit.affinity` | affinity | 会心率 |  |
 
-## Quest awards (literal first pass — needs review)
+## Quest awards (official Japanese)
 
-Please replace the 日本語 column with the wording on the quest results screen.
+Names and explanations from the game's quest results screen (native review).
 Award names are keyed by id, so a correction also applies to past hunts.
 
-| id | English (captured) | 日本語（初版） | your correction |
+| id | English (captured) | 日本語 | explanation (official) |
 | --- | --- | --- | --- |
-| 0 | Support All-Star | サポートオールスター |  |
-| 1 | Ailment Master | 状態異常マスター |  |
-| 2 | Dizzy Pro | スタンのプロ |  |
-| 3 | Target Destroyer | ターゲットデストロイヤー |  |
-| 4 | Established Hunter | 一流ハンター |  |
-| 5 | Master Mounter | 乗りマスター |  |
-| 6 | Treasure Hunter | トレジャーハンター |  |
-| 7 | Field Researcher | フィールドリサーチャー |  |
-| 8 | Slinger Sniper | スリンガースナイパー |  |
-| 9 | Survival Expert | サバイバルエキスパート |  |
-| 10 | Tool Specialist | ツールスペシャリスト |  |
-| 11 | BBQ King | BBQキング |  |
-| 12 | Master Angler | 釣りマスター |  |
-| 13 | Beast Master | ビーストマスター |  |
-| 14 | Stealth Hunter | ステルスハンター |  |
-| 15 | Gathering Maniac | 採取マニア |  |
-| 16 | Item Addict | アイテム中毒 |  |
-| 17 | Obsessed Observer | 執念の観察者 |  |
-| 18 | Hit 'Em Where It Hurts! | 弱点を突け！ |  |
-| 19 | Beautiful Bombardier | 美しき爆撃手 |  |
-| 20 | Social Butterfly | 社交界の蝶 |  |
-| 21 | Small Game Monster Hunter | 小物モンスターハンター |  |
-| 22 | Slinger Savant | スリンガーの天才 |  |
-| 23 | Seikret Sidestep | セクレトステップ |  |
-| 24 | Perfect Counters | パーフェクトカウンター |  |
-| 25 | Glide Master | 滑空マスター |  |
-| 26 | Dual Wielder | 二刀流 |  |
-| 27 | Assassination | 暗殺 |  |
-| 28 | Weak Point | 弱点 |  |
-| 29 | Clasher | 激突王 |  |
+| 0 | Support All-Star | 助太刀の達人 | 仲間への強化・回復回数 |
+| 1 | Ailment Master | 状態異常の達人 | モンスターへの 状態異常・罠発動回数 |
+| 2 | Dizzy Pro | ふらふら | モンスターを気絶させた回数 |
+| 3 | Target Destroyer | ねらい上手 | 部位破壊数 |
+| 4 | Established Hunter | ベテランハンター | メインターゲットの 大型モンスターに与えたダメージ |
+| 5 | Master Mounter | 乗り名人 | 乗り成功数 |
+| 6 | Treasure Hunter | お宝ハンター | レア回収数 |
+| 7 | Field Researcher | 痕跡コレクター | 痕跡回収数 |
+| 8 | Slinger Sniper | スリンガー使い | スリンガー発射回数 |
+| 9 | Survival Expert | 自然の知恵 | 環境生物・植物 活用回数 |
+| 10 | Tool Specialist | 特殊装具使い | 特殊装具の使用時間 |
+| 11 | BBQ King | 肉焼きマスター | 肉焼き回数 |
+| 12 | Master Angler | 釣り名人 | 釣り成功数 |
+| 13 | Beast Master | いきもの係り | 環境生物捕獲数 |
+| 14 | Stealth Hunter | 隠れ上手 | 隠れ成功数 |
+| 15 | Gathering Maniac | 採集マニア | 採集回数 |
+| 16 | Item Addict | アイテム大好き | アイテム使用数 |
+| 17 | Obsessed Observer | 観察マニア | フォトモードで記録した回数 |
+| 18 | Hit 'Em Where It Hurts! | 狙い討ち | 傷口への集中弱点攻撃を成功させた回数 |
+| 19 | Beautiful Bombardier | 芸術点ボマー | 大タル爆弾を転がしてモンスターに当てた回数 |
+| 20 | Social Butterfly | お話好き | コミュニケーションをとった回数 |
+| 21 | Small Game Monster Hunter | 小型モンスターハンター | 小型モンスターの討伐数 |
+| 22 | Slinger Savant | スリンガーの探究者 | スリンガー弾で、モンスターの 弱点属性を突いたり特殊な反応を 発生させたりした回数 |
+| 23 | Seikret Sidestep | セクレトステップ | セクレト回避をした回数 |
+| 24 | Perfect Counters | ジャストな反撃 | 相殺に成功した回数 |
+| 25 | Glide Master | グライドマスター | セクレトで滑空した時間 |
+| 26 | Dual Wielder | 二刀流 | セクレトの武器鞄で 武器を変更し狩猟に臨んだ回数 |
+| 27 | Assassination | アサシネイション | 奇襲攻撃に成功した回数 |
+| 28 | Weak Point | ウィークポイント | 弱点への特殊攻撃に成功した回数 |
+| 29 | Clasher | 激突 | 鍔迫り合いを発生させた回数 |

@@ -14,6 +14,7 @@ type Table = Record<string, string>;
 const MONSTERS = data.monsters as Table;
 const ABNORMALITIES = data.abnormalities as Table;
 const AWARDS = data.awards as Table;
+const AWARD_DESCRIPTIONS = data.award_descriptions as Table;
 
 const isJa = () => currentLocale() === "ja";
 
@@ -61,6 +62,16 @@ export function awardName(id: number | null | undefined,
     if (ja) return ja;
   }
   return english || t("common.unknown");
+}
+
+/** Award explanation: the quest-results wording in Japanese, else as captured. */
+export function awardExplain(id: number | null | undefined,
+                             english: string | null | undefined): string {
+  if (isJa() && id !== null && id !== undefined) {
+    const ja = AWARD_DESCRIPTIONS[String(id)];
+    if (ja) return ja;
+  }
+  return english || "";
 }
 
 /** Weapon class from the HunterPie enum name (`Greatsword`, `InsectGlaive`). */
