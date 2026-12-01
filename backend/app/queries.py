@@ -704,6 +704,20 @@ def _anchor_dps_origin(points: list[dict]) -> None:
     points.insert(0, {"t": 0.0, "dmg": 0.0, "dps": 0.0})
 
 
+def _monster_hp_points(steps) -> list[dict]:
+    """HP steps as chart points, with a full-HP anchor at quest start.
+
+    Companion-only hunts can begin polling a minute in; if the first sample
+    is still full HP, the monster took no damage before it, so the line
+    starts at 100% instead of appearing mid-fight. A first sample below full
+    HP is left alone: the missing opening is real damage we cannot recover.
+    """
+    points = [{"t": s.ts_offset_seconds, "hp": s.hp_fraction} for s in steps]
+    if points and points[0]["t"] > 0 and points[0]["hp"] >= 0.99:
+        points.insert(0, {"t": 0.0, "hp": 1.0})
+    return points
+
+
 def hunt_curve(session: Session, hunt_id: int, max_points: int = 500,
                quest_hp: bool = False) -> dict:
     """FR-3.3: per-player cumulative damage series + monster event spans.
@@ -857,7 +871,7 @@ def hunt_curve(session: Session, hunt_id: int, max_points: int = 500,
                   "variant": hunt.monster_variant, "crown": hunt.monster_crown},
         "players": list(series.values()),
         "events": events_out,
-        "hp_curve": [{"t": s.ts_offset_seconds, "hp": s.hp_fraction} for s in hp],
+        "hp_curve": _monster_hp_points(hp),
         "player_hp": player_hp,
         "survival": survival,
     }
@@ -872,8 +886,7 @@ def hunt_curve(session: Session, hunt_id: int, max_points: int = 500,
             quest_curves.append({
                 "hunt_id": sib.id, "monster": sib.monster.name,
                 "monster_id": sib.monster_id,
-                "points": [{"t": s.ts_offset_seconds, "hp": s.hp_fraction}
-                           for s in steps],
+                "points": _monster_hp_points(steps),
             })
         out["quest_hp"] = quest_curves
     return out

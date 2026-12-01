@@ -806,3 +806,23 @@ def test_companion_refresh_keeps_mod_monster_hp():
         s.close()
         dispose_engine(path)
         os.unlink(path)
+
+
+def test_curve_anchors_late_full_monster_hp_at_quest_start():
+    """A sparse poll that starts at full HP gets a 100% anchor at t=0; one
+    that starts damaged keeps its real first sample."""
+    from types import SimpleNamespace
+
+    from app.queries import _monster_hp_points
+
+    full = _monster_hp_points([
+        SimpleNamespace(ts_offset_seconds=65.0, hp_fraction=0.9998),
+        SimpleNamespace(ts_offset_seconds=90.0, hp_fraction=0.9),
+    ])
+    assert full[0] == {"t": 0.0, "hp": 1.0}
+    assert full[1] == {"t": 65.0, "hp": 0.9998}
+
+    hurt = _monster_hp_points([
+        SimpleNamespace(ts_offset_seconds=65.0, hp_fraction=0.9),
+    ])
+    assert hurt == [{"t": 65.0, "hp": 0.9}]
