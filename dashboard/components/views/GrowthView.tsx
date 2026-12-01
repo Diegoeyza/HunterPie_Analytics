@@ -1,8 +1,10 @@
 "use client";
 
-import { useState } from "react";
+import { useMemo, useState } from "react";
+import type { ColumnDef } from "@tanstack/react-table";
 import { fmtClearTime, fmtDate, fmtDps } from "../../lib/format";
 import { ApiState, useApi } from "../../lib/useApi";
+import DataTable from "../DataTable";
 import EmptyState, { ScopeEmpty, scopeNames } from "../EmptyState";
 import { useFilterOptions } from "../useFilterOptions";
 import { MonsterSelect, StarsSelect, WeaponSelect } from "../FilterBar";
@@ -54,6 +56,13 @@ interface TopHunterData {
 
 type GrowthData = PlayerImprovementData | TopHunterData;
 
+/** A hunt flattened out of a monster/stars group for the compact table. */
+interface GrowthHuntRow extends HuntPoint {
+  monster_id: number;
+  monster_name: string;
+  stars: number | null;
+}
+
 /** Ways to measure growth inside a monster/stars group. All damage-based;
  *  they differ in how much one lucky or awful hunt can swing the answer. */
 type GrowthMode = "first_last" | "edge_medians" | "trend";
@@ -96,6 +105,66 @@ function Sparkline({ vals }: { vals: number[] }) {
       <polyline points={pts} fill="none" stroke="var(--accent)" strokeWidth="2" />
       <circle cx={w} cy={h - 4 - ((vals[vals.length - 1] - min) / span) * (h - 8)} r="3" fill="var(--accent)" />
     </svg>
+  );
+}
+
+/** Every hunt in a group as one bar, so a 700-hunt group still fits on one
+ *  line instead of a 40,000px horizontal scroller. Height and opacity encode
+ *  DPS within the group; the hover title carries the exact values. */
+function HuntBars({ hunts }: { hunts: HuntPoint[] }) {
+  const { t } = useT();
+  if (hunts.length === 0) return null;
+  const vals = hunts.map((h) => h.dps);
+  const min = Math.min(...vals);
+  const max = Math.max(...vals);
+  const span = max - min;
+  const gap = hunts.length > 120 ? 0 : hunts.length > 40 ? 1 : 2;
+
+  return (
+    <div>
+      <div
+        role="img"
+        aria-label={t("growth.bars.aria", { n: hunts.length })}
+        style={{
+          display: "flex",
+          alignItems: "flex-end",
+          gap: `${gap}px`,
+          height: "56px",
+          paddingBottom: "2px",
+          borderBottom: "1px solid var(--border)",
+        }}
+      >
+        {hunts.map((h) => {
+          const ratio = span > 0 ? (h.dps - min) / span : 1;
+          const title = t("growth.group.huntTitle", {
+            id: h.hunt_id,
+            date: fmtDate(h.started_at),
+            dps: fmtDps(h.dps),
+          }) + (h.clear_s ? t("growth.group.huntTitleClear", { time: fmtClearTime(h.clear_s) }) : "");
+          return (
+            <div
+              key={h.hunt_id}
+              title={title}
+              style={{
+                flex: "1 1 0",
+                minWidth: 0,
+                height: `${18 + ratio * 82}%`,
+                background: "var(--accent)",
+                opacity: 0.35 + ratio * 0.65,
+                borderRadius: "1px 1px 0 0",
+              }}
+            />
+          );
+        })}
+      </div>
+      <div style={{
+        display: "flex", justifyContent: "space-between", marginTop: "3px",
+        fontSize: "0.7rem", color: "var(--muted)", fontVariantNumeric: "tabular-nums",
+      }}>
+        <span>#{hunts[0].hunt_id}</span>
+        <span>#{hunts[hunts.length - 1].hunt_id}</span>
+      </div>
+    </div>
   );
 }
 
@@ -162,6 +231,7 @@ export default function GrowthView({ scope, variantId, weaponName, clearScope, s
   const [topN, setTopN] = useState("5");
   const [mode, setMode] = useState<GrowthMode>("first_last");
   const [minHunts, setMinHunts] = useState("2");
+  const [view, setView] = useState<"groups" | "hunts">("groups");
 
   const selectedPlayerId = scope.length === 1 ? scope[0] : null;
   const isTopMode = selectedPlayerId === null;
@@ -180,6 +250,45 @@ export default function GrowthView({ scope, variantId, weaponName, clearScope, s
     mode,
     min_instances: Number(minHunts),
   });
+
+  const playerData = data && isPlayerData(data) ? data : null;
+  const allHunts = useMemo<GrowthHuntRow[]>(() => (
+    playerData
+      ? playerData.groups.flatMap((g) => g.hunts.map((h) => ({
+          ...h,
+          monster_id: g.monster_id,
+          monster_name: g.monster_name,
+          stars: g.stars,
+        })))
+      : []
+  ), [playerData]);
+
+  const huntColumns: ColumnDef<GrowthHuntRow>[] = [
+    { id: "id", accessorKey: "hunt_id", header: t("hunts.col.id"), meta: { cls: "num" } },
+    {
+      id: "date", accessorKey: "started_at", header: t("hunts.col.date"),
+      cell: ({ row }) => fmtDate(row.original.started_at),
+    },
+    {
+      id: "monster", accessorKey: "monster_name", header: t("table.filter.monster"),
+      cell: ({ row }) => monsterName(row.original.monster_name, row.original.monster_id),
+    },
+    {
+      id: "stars", accessorFn: (r) => r.stars ?? -1, header: t("table.filter.stars"),
+      meta: { cls: "num" },
+      cell: ({ row }) => (row.original.stars != null ? `${row.original.stars}★` : "—"),
+    },
+    {
+      id: "dps", accessorKey: "dps", header: t("growth.table.dps"),
+      meta: { cls: "num" },
+      cell: ({ row }) => fmtDps(row.original.dps),
+    },
+    {
+      id: "clear", accessorFn: (r) => r.clear_s ?? -1, header: t("hunts.col.clear"),
+      meta: { cls: "num" },
+      cell: ({ row }) => fmtClearTime(row.original.clear_s),
+    },
+  ];
 
   const filterBar = (
     <GrowthFilters weapon={weapon} setWeapon={setWeapon} monster={monster} setMonster={setMonster}
@@ -237,6 +346,24 @@ export default function GrowthView({ scope, variantId, weaponName, clearScope, s
                 {t(pData.qualifying_groups_count === 1 ? "growth.summary.one" : "growth.summary.other", { n: pData.qualifying_groups_count, min: shownMin })}{" "}
                 {GROWTH_MODES[shownMode].note}
               </p>
+              <div className="seg" role="group" aria-label={t("growth.view.aria")} style={{ marginTop: "12px" }}>
+                <button
+                  type="button"
+                  className={view === "groups" ? "on" : ""}
+                  aria-pressed={view === "groups"}
+                  onClick={() => setView("groups")}
+                >
+                  {t("growth.view.groups")}
+                </button>
+                <button
+                  type="button"
+                  className={view === "hunts" ? "on" : ""}
+                  aria-pressed={view === "hunts"}
+                  onClick={() => setView("hunts")}
+                >
+                  {t("growth.view.hunts")}
+                </button>
+              </div>
             </div>
             <div style={{ textAlign: "right" }}>
               <div style={{ fontSize: "2rem", fontWeight: "bold", color: overallPositive ? "var(--good)" : "var(--bad)" }}>
@@ -249,7 +376,22 @@ export default function GrowthView({ scope, variantId, weaponName, clearScope, s
           </div>
         </div>
 
-        <div className="card">
+        {view === "hunts" ? (
+          <div className="card">
+            <h3 style={{ marginTop: 0, marginBottom: "8px" }}>{t("growth.table.heading", { n: allHunts.length })}</h3>
+            <p className="blurb" style={{ marginTop: 0 }}>
+              {t("growth.table.note", { groups: pData.qualifying_groups_count })}
+            </p>
+            <DataTable
+              data={allHunts}
+              columns={huntColumns}
+              initialSort={[{ id: "date", desc: true }]}
+              getRowId={(r) => String(r.hunt_id)}
+              pageSize={25}
+            />
+          </div>
+        ) : (
+          <div className="card">
           <h3 style={{ marginTop: 0, marginBottom: "16px" }}>{t("growth.groups.heading", { min: shownMin })}</h3>
           <div style={{ display: "flex", flexDirection: "column", gap: "16px" }}>
             {pData.groups.map((g, idx) => {
@@ -288,21 +430,13 @@ export default function GrowthView({ scope, variantId, weaponName, clearScope, s
                     </div>
                   </div>
 
-                  <div style={{ display: "flex", alignItems: "center", gap: "8px", overflowX: "auto", paddingBottom: "4px" }}>
-                    {g.hunts.map((h, hIdx) => (
-                      <div key={h.hunt_id} title={t("growth.group.huntTitle", { id: h.hunt_id, date: fmtDate(h.started_at), dps: fmtDps(h.dps) })
-                        + (h.clear_s ? t("growth.group.huntTitleClear", { time: fmtClearTime(h.clear_s) }) : "")}
-                        style={{ display: "flex", flexDirection: "column", alignItems: "center", minWidth: "60px", background: "var(--panel)", padding: "6px 8px", borderRadius: "6px", border: "1px solid var(--border)" }}>
-                        <span style={{ fontSize: "0.75rem", color: "var(--muted)" }}>#{h.hunt_id}{hIdx === 0 ? t("growth.group.firstTag") : hIdx === g.hunts.length - 1 ? t("growth.group.newTag") : ""}</span>
-                        <span style={{ fontSize: "0.9rem", fontWeight: "600", color: "var(--accent)" }}>{fmtDps(h.dps)}</span>
-                      </div>
-                    ))}
-                  </div>
+                  <HuntBars hunts={g.hunts} />
                 </div>
               );
             })}
           </div>
-        </div>
+          </div>
+        )}
       </div>
     );
   }
