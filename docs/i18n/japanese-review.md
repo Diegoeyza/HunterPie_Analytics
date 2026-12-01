@@ -109,7 +109,7 @@ quest results screen (native review, 2026-11).
 | `scope.search.noMatches` | no matches | 一致なし |  |
 
 ## Settings dialog, update pill, mod pill, What's new
-<sub>locales/*/settings.json · 92 strings</sub>
+<sub>locales/*/settings.json · 88 strings</sub>
 
 | key | English | 日本語 | source |
 | --- | --- | --- | --- |
@@ -134,10 +134,6 @@ quest results screen (native review, 2026-11).
 | `changelog.1.3.1.1` | HuntDumper 0.12.8 resolves the name from the weapon id instead. Old hunts keep the name they recorded, so those placeholder entries are dropped and the hunt shows its weapon class. | HuntDumper 0.12.8 では武器IDから名前を解決します。過去の狩りは記録時の名前が残るため、プレースホルダーの項目は削除し、武器種を表示します。 |  |
 | `changelog.1.3.1.2` | If the mod pill asks you to reinstall, update HuntDumper to 0.12.8. Your existing hunts stay as they are. | MODの再インストールを求められたら、HuntDumper 0.12.8 に更新してください。既存の狩りはそのまま残ります。 |  |
 | `changelog.1.3.1.title` | Weapon names | 武器名 |  |
-| `changelog.1.3.2.0` | The native review of the Japanese UI is in: the 30 quest-award names now use the quest results wording (Support All-Star is 助太刀の達人, Dizzy Pro is ふらふら, and so on). | 日本語UIのネイティブレビューを反映し、クエスト褒賞30件の名称をゲーム内の表記に合わせました（サポートオールスター → 助太刀の達人、スタンのプロ → ふらふら など）。 |  |
-| `changelog.1.3.2.1` | Each award's explanation under the leaderboard is now the in-game Japanese text as well. | ランキングの下に表示される褒賞の説明も、ゲーム内の日本語テキストになりました。 |  |
-| `changelog.1.3.2.2` | Bundles HuntDumper 0.12.8 — no mod change in this release. | HuntDumper 0.12.8 を同梱しています（このリリースではMODの変更はありません）。 |  |
-| `changelog.1.3.2.title` | Japanese award names | 褒賞名（日本語） |  |
 | `settings.checkUpdates` | Check for updates | アップデートを確認 |  |
 | `settings.checkUpdatesHint` | Asks GitHub for the latest release so the app can update itself in place. Off = no network requests at all. | GitHub に最新リリースを問い合わせ、アプリをその場で更新できるようにします。オフにするとネットワーク通信は一切行いません。 |  |
 | `settings.data` | Data | データ |  |

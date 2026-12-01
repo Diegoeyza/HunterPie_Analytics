@@ -39,11 +39,6 @@ a mod-only page keeps the Lua mod clean).
 
 HuntDumper records your hunts and a companion dashboard turns them into charts: DPS and clear-time trends, per-party damage curves with the monster's HP overlay, per-hunter survival, weapon breakdowns, hunter ranks, and the 30 quest-end awards (hunter highlights). The dashboard now runs in English or Japanese. Everything runs on your own PC — no account, no cloud.
 
-[b][size=4]New in the dashboard (1.3.2)[/size][/b]
-[list]
-[*][b]Japanese award names, reviewed.[/b] The 30 quest-award names and their explanations now use the game's quest-results wording from a native review (助太刀の達人, ふらふら, ねらい上手, ジャストな反撃 …). Dashboard only; the mod is unchanged.
-[/list]
-
 [b][size=4]New in the dashboard (1.3.1)[/size][/b]
 [list]
 [*][b]Weapon names match the game.[/b] The hunt filters read the weapon name the mod records; 0.12.7 could record a catalogue placeholder for some TU4 Gogma weapons. Those entries are removed, and the hunt falls back to its weapon class until a new hunt is recorded.

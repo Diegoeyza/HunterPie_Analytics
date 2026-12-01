@@ -20,15 +20,6 @@ export const RELEASES_URL = "https://github.com/Diegoeyza/HunterPie_Analytics/re
 
 export const RELEASES: ReleaseNote[] = [
   {
-    version: "1.3.2",
-    title: "changelog.1.3.2.title",
-    bullets: [
-      "changelog.1.3.2.0",
-      "changelog.1.3.2.1",
-      "changelog.1.3.2.2",
-    ],
-  },
-  {
     version: "1.3.1",
     title: "changelog.1.3.1.title",
     bullets: [
