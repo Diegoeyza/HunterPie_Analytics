@@ -39,6 +39,14 @@ a mod-only page keeps the Lua mod clean).
 
 HuntDumper records your hunts and a companion dashboard turns them into charts: DPS and clear-time trends, per-party damage curves with the monster's HP overlay, per-hunter survival, weapon breakdowns, hunter ranks, and the 30 quest-end awards (hunter highlights). The dashboard now runs in English or Japanese. Everything runs on your own PC — no account, no cloud.
 
+[b][size=4]New in the dashboard (1.3.2)[/size][/b]
+[list]
+[*][b]Japanese awards reviewed.[/b] The 30 quest-award names and explanations now use the game's quest-results wording from a native review (助太刀の達人, ふらふら, ねらい上手, ジャストな反撃 …).
+[*][b]Growth handles any number of hunts.[/b] Each monster/star group gets a compact one-bar-per-hunt strip, plus an All hunts table that sorts and pages every qualifying hunt.
+[*][b]Monster HP starts at the quest start.[/b] The dashboard keeps the mod's dense 1 Hz HP curve, anchors a late full-HP first sample at 100%, and ignores pointer-switch resets (sleep heals up to 5% are allowed).
+[*][b]Omega ghost hunt removed.[/b] The scripted Jin Dahaad side entity is no longer registered as a hunt; Nerscylla stays, since it is a real fight.
+[/list]
+
 [b][size=4]New in the dashboard (1.3.1)[/size][/b]
 [list]
 [*][b]Weapon names match the game.[/b] The hunt filters read the weapon name the mod records; 0.12.7 could record a catalogue placeholder for some TU4 Gogma weapons. Those entries are removed, and the hunt falls back to its weapon class until a new hunt is recorded.
@@ -52,7 +60,7 @@ HuntDumper records your hunts and a companion dashboard turns them into charts: 
 [b][size=4]New in the dashboard (1.3.0)[/size][/b]
 [list]
 [*][b]Japanese interface (日本語)[/b] — switch it in [b]Settings -> Display -> 言語[/b], or open the app with [code]?lang=ja[/code]. It follows your system language by default and remembers the choice; numbers, dates and durations follow it too, and charts/tables re-render the moment you switch.
-[*][b]Game terminology, not machine translation[/b] — monster, skill and buff names come from the game's own Japanese text, so they read exactly like the quest results screen. The 30 quest-award names are a first pass pending native review; corrections will land in a 1.3.x patch.
+[*][b]Game terminology, not machine translation[/b] — monster, skill and buff names come from the game's own Japanese text, so they read exactly like the quest results screen. The 30 quest-award names were reviewed and updated in 1.3.2.
 [*][b]Find any hunt[/b] — the Hunts tab and the hunt manager have a search box: hunt number ([code]#1234[/code]), hunter, monster, quest, date or result, in either language.
 [*][b]Buff uptime ends with the fight[/b] — the companion writes its quest clock at the results screen, which could inflate the uptime denominator by minutes. The buff window now ends at the party's last hit and still covers every recorded activation. Failed hunts keep the in-game timer.
 [*][b]Older companion dumps are repaired on re-import[/b] — previously-unknown quest targets get their identity filled in, so "Only quest objectives" works retroactively instead of hiding the wrong hunts.
@@ -185,7 +193,7 @@ Buffs table at `?lang=ja`); the review-sheet run already produces them under
   not hosted on Nexus — link the GitHub Releases page and `SHA256SUMS.txt`.
 - **No monetization:** Nexus forbids paywalling; keep everything free.
 - **Versioning:** keep the Nexus file version in sync with the Lua `VERSION` and
-  the GitHub release tag. The 1.3.1 release ships HuntDumper **0.12.8**; upload
+  the GitHub release tag. The 1.3.2 release ships HuntDumper **0.12.8**; upload
   that zip as the main file and update the version on the page.
 - **Keep the pages linked:** add the Nexus URL to the GitHub README and the
   GitHub release URL to the Nexus description.
@@ -196,7 +204,7 @@ Buffs table at `?lang=ja`); the review-sheet run already produces them under
 - [x] Create the MH Wilds mod page; upload the main file.
 - [x] Add REFramework as a requirement.
 - [ ] Upload `HuntDumper-0.12.8.zip`, set the page version to 0.12.8.
-- [ ] Paste the 1.3.1 description; set credits and permissions.
+- [ ] Paste the 1.3.2 description; set credits and permissions.
 - [ ] Add one Japanese-UI gallery screenshot.
 - [x] Link the GitHub Releases page (no installer upload).
 - [x] Add the Nexus link to the GitHub README and vice versa.

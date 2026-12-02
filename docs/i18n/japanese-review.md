@@ -109,7 +109,7 @@ quest results screen (native review, 2026-11).
 | `scope.search.noMatches` | no matches | 一致なし |  |
 
 ## Settings dialog, update pill, mod pill, What's new
-<sub>locales/*/settings.json · 88 strings</sub>
+<sub>locales/*/settings.json · 93 strings</sub>
 
 | key | English | 日本語 | source |
 | --- | --- | --- | --- |
@@ -134,6 +134,11 @@ quest results screen (native review, 2026-11).
 | `changelog.1.3.1.1` | HuntDumper 0.12.8 resolves the name from the weapon id instead. Old hunts keep the name they recorded, so those placeholder entries are dropped and the hunt shows its weapon class. | HuntDumper 0.12.8 では武器IDから名前を解決します。過去の狩りは記録時の名前が残るため、プレースホルダーの項目は削除し、武器種を表示します。 |  |
 | `changelog.1.3.1.2` | If the mod pill asks you to reinstall, update HuntDumper to 0.12.8. Your existing hunts stay as they are. | MODの再インストールを求められたら、HuntDumper 0.12.8 に更新してください。既存の狩りはそのまま残ります。 |  |
 | `changelog.1.3.1.title` | Weapon names | 武器名 |  |
+| `changelog.1.3.2.0` | The Japanese quest awards now use the game's quest-results wording, reviewed by a native player — names and explanations (助太刀の達人, ふらふら, ねらい上手, ジャストな反撃 …). | クエスト褒賞の日本語名と説明を、ネイティブレビューによるゲーム内の表記に更新しました（助太刀の達人、ふらふら、ねらい上手、ジャストな反撃 など）。 |  |
+| `changelog.1.3.2.1` | The Growth tab no longer turns a 700-hunt monster into a 40,000px scroller: each group gets a compact one-bar-per-hunt strip, and a new All hunts table sorts and pages every qualifying hunt. | 成長タブは、700件を超えるハントでも横長のスクロールになりません。グループごとに1ハント1本のコンパクトなバーを表示し、新しい「全ハント」テーブルで並べ替えとページ送りができます。 |  |
+| `changelog.1.3.2.2` | Damage curves now start the monster HP line at the quest start and keep the mod's 1 Hz curve; fake resets from multi-monster pointer switches are ignored (sleep heals up to 5% are allowed). | ダメージカーブのモンスターHPがクエスト開始から表示され、MODの1Hzの曲線を使うようになりました。複数モンスターの参照切り替えによるリセットは無視し、5%までの睡眠回復は許可します。 |  |
+| `changelog.1.3.2.3` | The Omega Planetes quest no longer creates a ghost Jin Dahaad hunt; Nerscylla stays, since it is a real fight. Existing databases are cleaned automatically. | オメガ・プラネテスのクエストにあった存在しないジン・ダハドのハントを削除しました。ネルスキュラは実際に戦っているため残します。既存のデータベースは自動で整理されます。 |  |
+| `changelog.1.3.2.title` | Awards, Growth and HP curves | 褒賞・成長・HP曲線 |  |
 | `settings.checkUpdates` | Check for updates | アップデートを確認 |  |
 | `settings.checkUpdatesHint` | Asks GitHub for the latest release so the app can update itself in place. Off = no network requests at all. | GitHub に最新リリースを問い合わせ、アプリをその場で更新できるようにします。オフにするとネットワーク通信は一切行いません。 |  |
 | `settings.data` | Data | データ |  |
@@ -307,7 +312,7 @@ quest results screen (native review, 2026-11).
 | `progress.axis.usual` | usual | 通常 |  |
 
 ## Growth tab
-<sub>locales/*/views.growth.json · 44 strings</sub>
+<sub>locales/*/views.growth.json · 51 strings</sub>
 
 | key | English | 日本語 | source |
 | --- | --- | --- | --- |
@@ -320,8 +325,12 @@ quest results screen (native review, 2026-11).
 | `growth.mode.trend.note` | Fits a straight line through every hunt in the group and reports the change across its span — uses all the evidence instead of two endpoints. | グループ内の全ハントに直線を当てはめ、その期間全体の変化を報告します。2つの端点ではなく、すべてのデータを使います。 |  |
 | `growth.sparkline.up` | DPS trend up | DPSトレンド（上昇） |  |
 | `growth.sparkline.down` | DPS trend down | DPSトレンド（下降） |  |
+| `growth.bars.aria` | DPS by hunt, oldest to newest ({n} hunts) | ハントごとのDPS（古い順、{n}件） |  |
 | `growth.filter.minHunts` | Min hunts | 最低ハント数 |  |
 | `growth.filter.top` | Top | 上位 |  |
+| `growth.view.aria` | Growth view | 成長の表示 |  |
+| `growth.view.groups` | Groups | グループ |  |
+| `growth.view.hunts` | All hunts | 全ハント |  |
 | `growth.loading` | Loading growth analytics… | 成長分析を読み込み中… |  |
 | `growth.empty.player` | No monster/star groups with at least {min} hunts found for this hunter with these filters. | このハンターには、現在の条件で{min}ハント以上のモンスター・難易度グループが見つかりません。 |  |
 | `growth.empty.scope` | No multi-hunt monster/star groups for these hunters with these filters. | 現在の条件では、対象ハンターに複数ハントのモンスター・難易度グループがありません。 |  |
@@ -332,6 +341,9 @@ quest results screen (native review, 2026-11).
 | `growth.summary.other` | Instance-weighted growth across {n} monster & star groups (≥{min} hunts each). | {n}グループのモンスター・難易度（各{min}ハント以上）にわたるインスタンス加重の成長。 |  |
 | `growth.weighted` | Weighted growth | 加重成長率 |  |
 | `growth.groups.heading` | Monster & Star Groups (≥{min} hunts) | モンスター・難易度グループ（{min}ハント以上） |  |
+| `growth.table.heading` | All hunts ({n}) | 全ハント（{n}件） |  |
+| `growth.table.note` | Every hunt in the {groups} qualifying monster & star groups, latest first. Sort by date, DPS or clear time. | 対象のモンスター・難易度グループ（{groups}件）の全ハントです。新しい順に並び、日付・DPS・クリア時間で並べ替えられます。 |  |
+| `growth.table.dps` | DPS | DPS |  |
 | `growth.group.first3` | First 3: | 最初の3件: |  |
 | `growth.group.last3` | Last 3: | 最後の3件: |  |
 | `growth.group.fit` | Fit: | 近似: |  |

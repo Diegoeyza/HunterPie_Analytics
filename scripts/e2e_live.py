@@ -386,8 +386,8 @@ def run(p: Runner) -> None:
         page.locator(".settings-page button.link-button").first.click()
         page.wait_for_timeout(700)
         notes = page.locator("[role=dialog], .modal").first.inner_text()
-        check("settings", "What's new shows v1.3.1 notes",
-              "v1.3.1" in notes and "武器名" in notes, notes.splitlines()[0][:40])
+        check("settings", "What's new shows v1.3.2 notes",
+              "v1.3.2" in notes and "褒賞" in notes, notes.splitlines()[0][:40])
         p.shot("11-whats-new-ja")
         page.keyboard.press("Escape")
         page.wait_for_timeout(300)
