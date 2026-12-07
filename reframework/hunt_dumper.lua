@@ -22,7 +22,7 @@ local imgui = imgui
 local os = os
 local io = io
 
-local VERSION = "0.12.8"
+local VERSION = "0.12.9"
 local OUT_SUBDIR = "HuntExports"
 local CONFIG_FILE = "hunt_dumper.json"
 local GAME_TYPE = 2
@@ -2027,18 +2027,25 @@ local function quest_result_probe()
 end
 
 local function interpret_result(probe)
-    local ss, fs
+    local ss, fs, fixed_failed
     for _, p in ipairs(probe) do
         local v = tonumber(p.value)
         if v then
             if p.name:find("SuccessState") then ss = v end
             if p.name:find("FailureState") then fs = v end
         end
+        -- 1.43 no longer exposes SuccessState/FailureState; the failure flag
+        -- it does expose is the only way to tell a cart-out from a clear.
+        if p.value == "true"
+                and p.name:find("FixQuestFailed", 1, true) then
+            fixed_failed = true
+        end
     end
     if ss == 2 then return "success" end
     if ss == 1 then return "quit" end
     if ss and ss >= 3 then return "fail" end
     if fs and fs > 0 then return "fail" end
+    if fixed_failed then return "fail" end
     return nil
 end
 
