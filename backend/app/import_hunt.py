@@ -36,7 +36,7 @@ from pathlib import Path
 from . import settings
 from .abnormalities import AbnormalityId
 from .db import init_db, make_session
-from .ingest import clean_weapon_name, upsert_hunt
+from .ingest import clean_weapon_name, find_hunt_by_payload, upsert_hunt
 from .models import Monster, Weapon
 
 log = logging.getLogger(__name__)
@@ -560,7 +560,8 @@ def _is_environment_bystander(m: dict) -> bool:
 def poogie_to_payloads(doc: dict, names: dict[int, str],
                         hunterpie_version: str, game_version: str,
                         quest_targets_only: bool = False,
-                        target_snapshot: bool = True
+                        target_snapshot: bool = True,
+                        force_register: bool = False
                         ) -> list[tuple[dict, list[str]]]:
     """One payload per monster (quest x monster combinations all register).
 
@@ -694,13 +695,15 @@ def poogie_to_payloads(doc: dict, names: dict[int, str],
     else:
         tracked = [(m, _min_hp_frac(m)) for m in monsters]
         tracked = [(m, low) for m, low in tracked if low is not None]
-        if tracked and all(low >= ENGAGEMENT_FLOOR for _, low in tracked):
+        if not force_register and tracked \
+                and all(low >= ENGAGEMENT_FLOOR for _, low in tracked):
             warnings.append("no monster HP fell below "
                             f"{ENGAGEMENT_FLOOR:.0%}: nothing targeted, "
                             "quest skipped")
             return []
     for m in monsters:
-        if not failed and not has_targets and len(monsters) > 1 \
+        if not force_register and not failed and not has_targets \
+                and len(monsters) > 1 \
                 and _is_environment_bystander(m):
             warnings.append(f"skipping environment monster id={m['id']} "
                             f"(HP never below {ENGAGEMENT_FLOOR:.0%}, "
@@ -882,14 +885,51 @@ def _monster_payload(doc: dict, m: dict, merged: dict[str, dict],
     }
 
 
+def _rescue_failed_mod_dump(session, doc: dict, names: dict[int, str],
+                            hunterpie_version: str, game_version: str,
+                            quest_targets_only: bool):
+    """Register a mod dump the engagement floor dropped when the companion
+    already stored the same quest as failed.
+
+    A cart-out legitimately ends with the monster still above 40% HP, so the
+    "never really fought" rule must not apply once another source has already
+    witnessed the failure. The mod's own result can be wrong (on 1.43 the
+    result probe lacks SuccessState/FailureState, so HuntDumper falls back to
+    success), which is exactly why the companion's stored outcome is the
+    authority here. Only the mod dump is rescued, and only onto an existing
+    failed hunt: a cleared quest or an unseen quest keeps the old behavior.
+    """
+    if _doc_source(doc) != "reframework":
+        return []
+    kept = []
+    for payload, warnings in poogie_to_payloads(
+            doc, names, hunterpie_version, game_version, quest_targets_only,
+            target_snapshot=doc.get("target_snapshot") is True,
+            force_register=True):
+        existing = find_hunt_by_payload(session, payload)
+        if existing is None or existing.cleared \
+                or existing.deleted_at is not None:
+            continue
+        kept.append((payload, warnings + [
+            "mod dump had no monster HP below "
+            f"{ENGAGEMENT_FLOOR:.0%}, but the companion recorded this quest "
+            "as failed: registering it so its party HP is kept"]))
+    return kept
+
+
 def import_doc(session, doc: dict, names: dict[int, str],
                hunterpie_version: str, game_version: str,
                cache: dict | None = None,
                quest_targets_only: bool = False):
+    payloads = poogie_to_payloads(
+        doc, names, hunterpie_version, game_version, quest_targets_only,
+        target_snapshot=doc.get("target_snapshot") is True)
+    if not payloads:
+        payloads = _rescue_failed_mod_dump(
+            session, doc, names, hunterpie_version, game_version,
+            quest_targets_only)
     results = []
-    for payload, warnings in poogie_to_payloads(
-            doc, names, hunterpie_version, game_version, quest_targets_only,
-            target_snapshot=doc.get("target_snapshot") is True):
+    for payload, warnings in payloads:
         # Always go through upsert_hunt: it owns dedup AND the cross-source
         # rules (a later HunterPie dump refreshes a mod-created hunt, the mod
         # only contributes awards). An early skip here would bypass those.

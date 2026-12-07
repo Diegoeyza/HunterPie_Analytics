@@ -1,6 +1,6 @@
 from datetime import datetime
 
-from sqlalchemy import create_engine, select
+from sqlalchemy import create_engine, func, select
 from sqlalchemy.orm import sessionmaker
 
 from app.import_hunt import (
@@ -11,7 +11,15 @@ from app.import_hunt import (
     parse_ts,
     poogie_to_payloads,
 )
-from app.models import Base, DpsSnapshot, Hunt, HuntPlayer, MonsterEvent
+from app.models import (
+    Base,
+    DpsSnapshot,
+    Hunt,
+    HuntPlayer,
+    Monster,
+    MonsterEvent,
+    PlayerHealthStep,
+)
 
 
 def make_session():
@@ -495,6 +503,113 @@ def test_quest_with_no_engagement_registers_nothing():
     step = lambda frac: {"percentage": frac, "time": "2026-09-06T03:34:00.0000000Z"}
     doc["monsters"] = [{**base, "id": 8, "health_steps": [step(0.99), step(0.80)]}]
     assert poogie_to_payloads(doc, {}, "hv", "gv") == []
+
+
+def _companion_hunt(session, *, cleared: bool):
+    """The companion dump for the 2026-12-04 SOS hunt (id 1723)."""
+    from app.ingest import upsert_hunt
+
+    session.add(Monster(id=27, name="Arkveld"))
+    session.flush()
+    upsert_hunt(session, {
+        "quest_id_external": "companion-1723",
+        "dedup_hash": "companion-1723",
+        "monster_id": 27,
+        "started_at": "2026-12-04T16:54:56.087017Z",
+        "ended_at": "2026-12-04T17:07:59Z",
+        "quest_time_seconds": 782.9,
+        "cart_count": 0 if cleared else 3,
+        "cleared": cleared,
+        "hunterpie_version": "2.14.0.475",
+        "game_version": "1.043.00.00",
+        "source": "hunterpie",
+        "players": [
+            {"display_name": "Isi", "total_damage": 630.0, "peak_dps": 60.0},
+            {"display_name": "Micah", "total_damage": 250.0, "peak_dps": 50.0},
+        ],
+        "snapshots": [],
+        "events": [],
+        "hp_steps": [],
+    })
+
+
+def _mod_dump_above_floor():
+    """A mod dump that stopped at 41.5% HP and misreported success.
+
+    Mirrors the real 1.43 dump: no `is_target`, no `SuccessState` in the
+    probe, so HuntDumper's fallback wrote result="success" for a cart-out.
+    """
+    def player(name: str, total: float, hp: tuple[float, float]):
+        return {
+            "name": name, "weapon": 5, "hunter_rank": 999,
+            "damages": [
+                {"damage": total / 2,
+                 "dealt_at": "2026-12-04T16:56:00Z"},
+                {"damage": total / 2,
+                 "dealt_at": "2026-12-04T17:00:00Z"},
+            ],
+            "abnormalities": [],
+            "health_steps": [
+                {"percentage": hp[0], "time": "2026-12-04T16:56:00Z"},
+                {"percentage": hp[1], "time": "2026-12-04T17:00:00Z"},
+            ],
+        }
+
+    return {
+        "game_type": 2, "source": "reframework", "mod_version": "0.12.8",
+        "started_at": "2026-12-04T16:55:30Z",
+        "finished_at": "2026-12-04T17:05:09Z",
+        "uploaded_at": "2026-12-04T17:05:09Z",
+        "quest": {"id": 10, "type": 0, "deaths": 0, "max_deaths": 3,
+                  "level": 10, "stars": None, "result": "success",
+                  "cleared": True},
+        "players": [player("Isi", 630.0, (0.9, 0.6)),
+                    player("Micah", 250.0, (0.8, 0.5))],
+        "monsters": [{
+            "id": 27, "variant": 9, "max_health": 249358.0, "crown": 0,
+            "enrage": {"activations": []}, "ailments": [],
+            "hunt_started_at": "2026-12-04T16:55:30Z",
+            "hunt_finished_at": "2026-12-04T17:05:09Z",
+            "hunt_type": 0,
+            "health_steps": [
+                {"percentage": 0.805, "time": "2026-12-04T16:55:30Z"},
+                {"percentage": 0.640, "time": "2026-12-04T17:01:00Z"},
+                {"percentage": 0.415, "time": "2026-12-04T17:05:00Z"},
+            ],
+        }],
+        "hash": "mod-1723",
+    }
+
+
+def test_failed_companion_rescues_mod_dump_above_floor():
+    """The mod dump still enriches a companion hunt the app already stored
+    as failed, even though its monster never fell below the 40% floor."""
+    s = make_session()
+    _companion_hunt(s, cleared=False)
+    doc = _mod_dump_above_floor()
+
+    # The floor alone would drop the dump (as it did for hunt 1723).
+    assert poogie_to_payloads(doc, {}, "hv", "gv") == []
+
+    [(hunt, created, warnings)] = import_doc(s, doc, {}, "hv", "gv")
+    assert created is False
+    assert hunt.cleared is False
+    assert hunt.mod_version == "0.12.8"
+    assert s.execute(select(func.count()).select_from(Hunt)).scalar_one() == 1
+    assert s.execute(
+        select(func.count()).select_from(PlayerHealthStep)).scalar_one() == 4
+    assert any("recorded this quest as failed" in w for w in warnings)
+
+
+def test_cleared_companion_keeps_bystander_floor():
+    """A cleared quest with the same high HP floor must stay skipped: the
+    rescue is tied to the companion's failed outcome, not to the start time."""
+    s = make_session()
+    _companion_hunt(s, cleared=True)
+    assert import_doc(s, _mod_dump_above_floor(), {}, "hv", "gv") == []
+    assert s.execute(select(func.count()).select_from(Hunt)).scalar_one() == 1
+    assert s.execute(
+        select(func.count()).select_from(PlayerHealthStep)).scalar_one() == 0
 
 
 def test_failed_quest_registers_despite_no_engagement():
