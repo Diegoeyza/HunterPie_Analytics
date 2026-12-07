@@ -64,7 +64,7 @@ function metricSpec(t: TFn): Record<ProgressMetric, {
   };
 }
 
-export default function ProgressView({ scope, variantId, weaponName, clearScope, partySize, includeFailed }: { scope: number[]; variantId: number | string | null; weaponName: string | null; clearScope: () => void; partySize: number | null; includeFailed: boolean }) {
+export default function ProgressView({ scope, variantId, weaponName, clearScope, partySize, includeFailed, favoritesOnly }: { scope: number[]; variantId: number | string | null; weaponName: string | null; clearScope: () => void; partySize: number | null; includeFailed: boolean; favoritesOnly: boolean }) {
   const { t } = useT();
   const METRICS = metricSpec(t);
   const clearLabel = t("progress.series.clearTime");
@@ -93,6 +93,7 @@ export default function ProgressView({ scope, variantId, weaponName, clearScope,
     ...(huntLimit !== "all" && { limit: Number(huntLimit) }),
     ...(partySize != null && { players: partySize }),
     ...(includeFailed && { include_failed: true }),
+    ...(favoritesOnly && { favorites: 1 }),
     window: windowSize,
   });
 

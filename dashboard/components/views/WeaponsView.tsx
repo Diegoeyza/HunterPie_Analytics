@@ -40,7 +40,7 @@ function columnsFor(t: TFn): ColumnDef<WeaponRow>[] {
   ];
 }
 
-export default function WeaponsView({ scope, variantId, weaponName, clearScope, partySize, includeFailed }: { scope: number[]; variantId: number | string | null; weaponName: string | null; clearScope: () => void; partySize: number | null; includeFailed: boolean }) {
+export default function WeaponsView({ scope, variantId, weaponName, clearScope, partySize, includeFailed, favoritesOnly }: { scope: number[]; variantId: number | string | null; weaponName: string | null; clearScope: () => void; partySize: number | null; includeFailed: boolean; favoritesOnly: boolean }) {
   const { t } = useT();
   const columns = columnsFor(t);
   const opts = useFilterOptions();
@@ -55,6 +55,7 @@ export default function WeaponsView({ scope, variantId, weaponName, clearScope, 
     ...(weaponName && { weapon_name: weaponName }),
     ...(partySize != null && { players: partySize }),
     ...(includeFailed && { include_failed: true }),
+    ...(favoritesOnly && { favorites: 1 }),
   });
   const rows = data?.weapons ?? null;
 

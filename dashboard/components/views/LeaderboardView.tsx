@@ -37,7 +37,7 @@ const columnsFor = (t: TFn): ColumnDef<Leader>[] => [
   },
 ];
 
-export default function LeaderboardView({ scope, variantId, weaponName, clearScope, partySize, includeFailed }: { scope: number[]; variantId: number | string | null; weaponName: string | null; clearScope: () => void; partySize: number | null; includeFailed: boolean }) {
+export default function LeaderboardView({ scope, variantId, weaponName, clearScope, partySize, includeFailed, favoritesOnly }: { scope: number[]; variantId: number | string | null; weaponName: string | null; clearScope: () => void; partySize: number | null; includeFailed: boolean; favoritesOnly: boolean }) {
   const { t } = useT();
   const opts = useFilterOptions();
   const [monster, setMonster] = useState("");
@@ -53,6 +53,7 @@ export default function LeaderboardView({ scope, variantId, weaponName, clearSco
     ...(stars && { stars: Number(stars) }),
     ...(partySize != null && { players: partySize }),
     ...(includeFailed && { include_failed: true }),
+    ...(favoritesOnly && { favorites: 1 }),
     min_hunts: minHunts,
   });
   const rows = data?.leaders ?? null;

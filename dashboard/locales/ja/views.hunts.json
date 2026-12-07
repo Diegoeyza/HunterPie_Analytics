@@ -1,4 +1,5 @@
 {
+  "hunts.col.favorite": "お気に入り",
   "hunts.col.id": "ハント",
   "hunts.col.date": "日付",
   "hunts.col.quest": "クエスト",
@@ -12,6 +13,7 @@
   "hunts.ofHunt": "ハント内",
   "hunts.npc": "（NPC）",
   "hunts.title": "ハント（{count}）— すべてのハントを新しい順に。行をクリックするとパーティ統計とダメージカーブを表示。",
+  "hunts.title.favorites": "お気に入りハント（{count}）— ★を付けたハントのみ。行をクリックするとパーティ統計とダメージカーブを表示。",
   "hunts.search.label": "検索",
   "hunts.search.placeholder": "ハント#・ハンター・モンスター・日付…",
   "hunts.search.aria": "ハントを検索",
@@ -34,5 +36,11 @@
   "hunts.highlights.sub": "クエスト褒賞",
   "hunts.damageShare": "ダメージシェア",
   "hunts.empty.what": "ハント",
-  "hunts.empty.import": "上のボタンでハントをインポートすると、ここに表示されます。"
+  "hunts.empty.import": "上のボタンでハントをインポートすると、ここに表示されます。",
+  "hunts.empty.favorites.what": "お気に入りハント",
+  "hunts.empty.favorites.hint": "「すべてのハント」に切り替えるか、ハント管理を開いて★を付けてください。",
+  "hunts.empty.favorites.scope": "選択中のハンターやフィルターにお気に入りハントがありません。「すべてのハント」で★を付けるか、範囲やフィルターを広げてください。",
+  "hunts.favorite.add": "ハント #{id} をお気に入りに追加",
+  "hunts.favorite.remove": "ハント #{id} をお気に入りから削除",
+  "hunts.favorite.error": "ハント #{id} のお気に入りを更新できませんでした"
 }

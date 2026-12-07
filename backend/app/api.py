@@ -94,6 +94,10 @@ class IgnoreBody(BaseModel):
     ignored: bool = True
 
 
+class FavoriteBody(BaseModel):
+    favorite: bool = True
+
+
 class LabelBody(BaseModel):
     label: str | None = Field(default=None, max_length=120)
 
@@ -222,11 +226,13 @@ def hunts(limit: int = Query(200, ge=1, le=MAX_LIMIT),
           player_ids: str | None = None, players: int | None = None,
           weapon_name: str | None = None,
           source: str | None = None,
+          favorites: bool = False,
           db: Session = Depends(get_db)):
     return queries.hunt_list(db, limit, include_ignored,
                              _ids(player_ids), party=_party(players),
                              weapon_name=weapon_name, source=source,
-                             include_deleted=include_deleted)
+                             include_deleted=include_deleted,
+                             favorites=favorites)
 
 
 @app.get("/api/highlights")
@@ -234,11 +240,13 @@ def highlights(monster_id: int | None = None,
                stars: int | None = None, player_ids: str | None = None,
                players: int | None = None, weapon_name: str | None = None,
                include_failed: bool = False,
+               favorites: bool = False,
                db: Session = Depends(get_db)):
     """Aggregate hunter-highlight (award) leaderboards + damage share."""
     return queries.highlights(db, _ids(player_ids), monster_id, stars,
                               party=_party(players), weapon_name=weapon_name,
-                              include_failed=include_failed)
+                              include_failed=include_failed,
+                              favorites=favorites)
 
 
 @app.get("/api/progress")
@@ -251,12 +259,14 @@ def progress(monster_id: int | None = None, weapon_id: int | None = None,
              players: int | None = None,
              weapon_name: str | None = None,
              include_failed: bool = False,
+             favorites: bool = False,
              db: Session = Depends(get_db)):
     return queries.progress(db, monster_id, weapon_id, player_id,
                             quest_id, stars, _ids(player_ids),
                             window, variant_id, limit, party=_party(players),
                             weapon_name=weapon_name,
-                            include_failed=include_failed)
+                            include_failed=include_failed,
+                            favorites=favorites)
 
 
 @app.get("/api/progress/improvement")
@@ -272,6 +282,7 @@ def progress_improvement(player_id: int | None = None,
                          include_failed: bool = False,
                          mode: str = "first_last",
                          min_instances: int = Query(2, ge=2, le=20),
+                         favorites: bool = False,
                          db: Session = Depends(get_db)):
     return queries.progress_improvement(db, player_id, top_n, weapon_id,
                                         _ids(player_ids),
@@ -280,7 +291,8 @@ def progress_improvement(player_id: int | None = None,
                                         weapon_name=weapon_name,
                                         include_failed=include_failed,
                                         mode=mode,
-                                        min_instances=min_instances)
+                                        min_instances=min_instances,
+                                        favorites=favorites)
 
 
 
@@ -289,19 +301,21 @@ def weapons(player_ids: str | None = None, monster_id: int | None = None,
             stars: int | None = None, variant_id: str | None = None,
             players: int | None = None, weapon_name: str | None = None,
             include_failed: bool = False,
+            favorites: bool = False,
             db: Session = Depends(get_db)):
     return queries.weapon_matrix(db, _ids(player_ids), monster_id,
                                  stars, variant_id, party=_party(players),
                                  weapon_name=weapon_name,
-                                 include_failed=include_failed)
+                                 include_failed=include_failed,
+                                 favorites=favorites)
 
 
 @app.get("/api/hunts/{hunt_id}/curve")
 def curve(hunt_id: int, max_points: int = Query(500, ge=1, le=MAX_POINTS),
-          quest_hp: bool = False,
+          quest_hp: bool = False, favorites: bool = False,
           db: Session = Depends(get_db)):
     try:
-        return queries.hunt_curve(db, hunt_id, max_points, quest_hp)
+        return queries.hunt_curve(db, hunt_id, max_points, quest_hp, favorites)
     except KeyError:
         raise HTTPException(404, f"hunt {hunt_id} not found") from None
 
@@ -337,32 +351,38 @@ def synergy(player_ids: str | None = None, monster_id: int | None = None,
             stars: int | None = None, variant_id: str | None = None,
             players: int | None = None,
             include_failed: bool = False,
+            favorites: bool = False,
             db: Session = Depends(get_db)):
     return queries.synergy(db, _ids(player_ids), monster_id,
                            stars, variant_id, party=_party(players),
-                           include_failed=include_failed)
+                           include_failed=include_failed,
+                           favorites=favorites)
 
 
 @app.get("/api/quests")
-def quests(players: int | None = None, db: Session = Depends(get_db)):
+def quests(players: int | None = None, favorites: bool = False,
+           db: Session = Depends(get_db)):
     """Deprecated: the Quests tab was replaced by Survival, but the endpoints
     stay (harmless, still covered by tests) so old clients don't 404."""
-    return queries.quest_stats(db, party=_party(players))
+    return queries.quest_stats(db, party=_party(players), favorites=favorites)
 
 
 @app.get("/api/quests/detail")
 def quest_detail(key: str, players: int | None = None,
+                 favorites: bool = False,
                  db: Session = Depends(get_db)):
     """One quest row as individual instances, each with hunter damage + DPS."""
     try:
-        return queries.quest_hunts(db, key, party=_party(players))
+        return queries.quest_hunts(db, key, party=_party(players),
+                                   favorites=favorites)
     except KeyError:
         raise HTTPException(404, f"quest {key} not found") from None
 
 
 @app.get("/api/records")
-def records(players: int | None = None, db: Session = Depends(get_db)):
-    return queries.records(db, party=_party(players))
+def records(players: int | None = None, favorites: bool = False,
+            db: Session = Depends(get_db)):
+    return queries.records(db, party=_party(players), favorites=favorites)
 
 
 @app.get("/api/high-scores")
@@ -374,12 +394,14 @@ def high_scores(player_ids: str | None = None, monster_id: int | None = None,
                 include_ignored: bool = False, players: int | None = None,
                 weapon_name: str | None = None,
                 include_failed: bool = False,
+                favorites: bool = False,
                 db: Session = Depends(get_db)):
     return queries.high_scores(db, _ids(player_ids), monster_id,
                                weapon_id, stars, sort_by, limit, variant_id,
                                include_ignored, party=_party(players),
                                weapon_name=weapon_name,
-                               include_failed=include_failed)
+                               include_failed=include_failed,
+                               favorites=favorites)
 
 
 @app.patch("/api/hunts/{hunt_id}/ignore")
@@ -387,6 +409,16 @@ def ignore_hunt(hunt_id: int, body: IgnoreBody, db: Session = Depends(get_db)):
     """Hide (ignored=true) or restore a hunt from every stat view."""
     try:
         return queries.set_hunt_ignored(db, hunt_id, body.ignored)
+    except KeyError:
+        raise HTTPException(404, f"hunt {hunt_id} not found") from None
+
+
+@app.patch("/api/hunts/{hunt_id}/favorite")
+def favorite_hunt(hunt_id: int, body: FavoriteBody,
+                  db: Session = Depends(get_db)):
+    """Star (favorite=true) or unstar a hunt for the favorites filter."""
+    try:
+        return queries.set_hunt_favorite(db, hunt_id, body.favorite)
     except KeyError:
         raise HTTPException(404, f"hunt {hunt_id} not found") from None
 
@@ -421,16 +453,19 @@ def leaderboard(player_ids: str | None = None,
                 min_hunts: int = Query(1, ge=1, le=1000),
                 players: int | None = None, weapon_name: str | None = None,
                 include_failed: bool = False,
+                favorites: bool = False,
                 db: Session = Depends(get_db)):
     return queries.leaderboard(db, _ids(player_ids), monster_id,
                                stars, weapon_id, variant_id, min_hunts,
                                party=_party(players), weapon_name=weapon_name,
-                               include_failed=include_failed)
+                               include_failed=include_failed,
+                               favorites=favorites)
 
 
 @app.get("/api/activity")
-def activity(players: int | None = None, db: Session = Depends(get_db)):
-    return queries.activity(db, party=_party(players))
+def activity(players: int | None = None, favorites: bool = False,
+             db: Session = Depends(get_db)):
+    return queries.activity(db, party=_party(players), favorites=favorites)
 
 
 @app.get("/api/compare")
@@ -438,10 +473,12 @@ def compare(player_ids: str | None = None,
             window: int = Query(5, ge=1, le=MAX_WINDOW),
             variant_id: str | None = None, players: int | None = None,
             include_failed: bool = False,
+            favorites: bool = False,
             db: Session = Depends(get_db)):
     return queries.compare(db, _ids(player_ids), window,
                            variant_id, party=_party(players),
-                           include_failed=include_failed)
+                           include_failed=include_failed,
+                           favorites=favorites)
 
 
 @app.get("/api/players/aliases")

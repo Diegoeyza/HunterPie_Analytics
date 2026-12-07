@@ -233,6 +233,9 @@ header.topbar h1 { font-size: 18px; margin: 0; }
 .scope-name.in { color: var(--text); background: var(--panel-2); }
 .star { background: none; border: none; cursor: pointer; font-size: 15px; color: var(--muted); }
 .star.on { color: var(--accent); }
+.star:disabled { cursor: default; opacity: 0.5; }
+/* Narrow star column in the Hunts table. */
+.star-cell { width: 34px; text-align: center; cursor: default; }
 
 /* Weapon-variant filter (SearchSelect embedded in the scope bar) */
 .scopebar .combo { min-width: 220px; }
@@ -278,6 +281,14 @@ nav.tabs button {
   color: var(--muted); font-size: 14px; padding: 8px 14px; cursor: pointer;
 }
 nav.tabs button.active { color: var(--text); border-bottom-color: var(--accent); }
+
+/* Global hunt mode switch (All hunts / Favorites), just above the tab bar. */
+.hunt-mode-bar {
+  display: flex; align-items: center; gap: 8px; flex-wrap: wrap;
+  max-width: min(1600px, 100% - 32px); margin: 0 auto; padding: 8px 20px 0;
+}
+.hunt-mode-label { font-size: 12px; color: var(--muted); }
+.hunt-mode-hint { flex-basis: 100%; margin: 0; font-size: 12px; color: var(--muted); }
 
 /* Second-level tabs inside a card (Buffs: Hunters / Monster). */
 nav.subtabs {

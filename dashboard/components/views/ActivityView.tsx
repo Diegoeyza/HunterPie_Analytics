@@ -36,10 +36,11 @@ function buildColumns(t: TFn): ColumnDef<DayRow>[] {
   ];
 }
 
-export default function ActivityView({ partySize }: { partySize: number | null }) {
+export default function ActivityView({ partySize, favoritesOnly }: { partySize: number | null; favoritesOnly: boolean }) {
   const { t } = useT();
   const { data, error, loading } = useApi<{ days: DayRow[] }>("/activity", {
     ...(partySize != null && { players: partySize }),
+    ...(favoritesOnly && { favorites: 1 }),
   });
   const days = data?.days ?? null;
 

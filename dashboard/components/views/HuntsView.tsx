@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import type { ColumnDef } from "@tanstack/react-table";
 import {
   CartesianGrid, Legend, Line, LineChart, ReferenceArea,
@@ -17,6 +17,7 @@ import { TICK } from "../ChartKit";
 import Collapsible from "../Collapsible";
 import DataTable from "../DataTable";
 import EmptyState from "../EmptyState";
+import FavoriteButton from "../FavoriteButton";
 import HunterCard from "../HunterCard";
 import Modal from "../Modal";
 import SearchSelect from "../SearchSelect";
@@ -88,7 +89,18 @@ function engagementOf(curve: HuntCurve, idx: number, questMode = false): number 
   return curve.clear_s;
 }
 
-const makeColumns = (t: typeof tr): ColumnDef<HuntSummary>[] => [
+const makeColumns = (
+  t: typeof tr,
+  onFavorite: (id: number, favorite: boolean) => void,
+): ColumnDef<HuntSummary>[] => [
+  {
+    id: "favorite", enableSorting: false, meta: { cls: "star-cell" },
+    header: () => (
+      <span role="img" aria-label={t("hunts.col.favorite")}
+        title={t("hunts.col.favorite")}>★</span>
+    ),
+    cell: ({ row }) => <FavoriteButton hunt={row.original} onChanged={onFavorite} />,
+  },
   {
     id: "id", accessorKey: "id", header: t("hunts.col.id"), meta: { cls: "num" },
     cell: ({ row }) => `#${row.original.id}`,
@@ -155,10 +167,14 @@ const makeColumns = (t: typeof tr): ColumnDef<HuntSummary>[] => [
 /** Detail popup for one hunt: summary stats, per-hunter damage + DPS cards,
  *  and the cumulative damage curve with enrage bands. Closes on backdrop
  *  click, the × button, or Escape. */
-function HuntPopup({ hunt, onClose }: { hunt: HuntSummary; onClose: () => void }) {
+function HuntPopup({ hunt, onClose, favoritesOnly }: {
+  hunt: HuntSummary; onClose: () => void; favoritesOnly: boolean;
+}) {
   const { t, locale } = useT();
   const [metric, setMetric] = useState<Metric>("damage");
-  const { data } = useApi<HuntCurve>(`/hunts/${hunt.id}/curve`);
+  const { data } = useApi<HuntCurve>(
+    `/hunts/${hunt.id}/curve`,
+    favoritesOnly ? { favorites: 1 } : undefined);
   // Keyed fetch: ignore a stale previous-hunt curve while the new one loads.
   const curve = data && data.hunt_id === hunt.id ? data : null;
   const hlQ = useApi<HuntHighlights>(`/hunts/${hunt.id}/highlights`);
@@ -438,7 +454,7 @@ function HuntPopup({ hunt, onClose }: { hunt: HuntSummary; onClose: () => void }
   );
 }
 
-export default function HuntsView({ scope, weaponName, partySize, includeFailed }: { scope: number[]; weaponName: string | null; partySize: number | null; includeFailed: boolean }) {
+export default function HuntsView({ scope, weaponName, partySize, includeFailed, favoritesOnly }: { scope: number[]; weaponName: string | null; partySize: number | null; includeFailed: boolean; favoritesOnly: boolean }) {
   const { t, locale } = useT();
   const [monsterFilter, setMonsterFilter] = useState<string>("");
   const [search, setSearch] = useState("");
@@ -447,14 +463,37 @@ export default function HuntsView({ scope, weaponName, partySize, includeFailed 
   const [resultFilter, setResultFilter] = useState<"" | "cleared" | "failed">(
     includeFailed ? "" : "cleared");
   const [selected, setSelected] = useState<HuntSummary | null>(null);
+  // Optimistic stars so a click updates this table before the refetch lands;
+  // in favorites mode un-starring a row also drops it from the list.
+  const [favoriteOverrides, setFavoriteOverrides] = useState<Map<number, boolean>>(new Map());
 
   const { data, error, loading } = useApi<{ hunts: HuntSummary[] }>("/hunts", {
     limit: 500,
     ...(scope.length > 0 && { player_ids: scope.join(",") }),
     ...(weaponName && { weapon_name: weaponName }),
     ...(partySize != null && { players: partySize }),
+    ...(favoritesOnly && { favorites: 1 }),
   });
-  const hunts = data?.hunts ?? null;
+  const hunts = useMemo(() => {
+    const list = data?.hunts ?? null;
+    if (!list) return null;
+    const merged = favoriteOverrides.size === 0
+      ? list
+      : list.map((h) => favoriteOverrides.has(h.id)
+        ? { ...h, favorite: favoriteOverrides.get(h.id)! } : h);
+    return favoritesOnly ? merged.filter((h) => h.favorite) : merged;
+  }, [data, favoriteOverrides, favoritesOnly]);
+
+  const changeFavorite = (id: number, favorite: boolean) => {
+    setFavoriteOverrides((m) => new Map(m).set(id, favorite));
+  };
+
+  // Once a refetch lands, the server's star is the truth. Without this, an
+  // override from the other star surface (Hunts tab vs header manager) can
+  // outlive the fetch and hide a genuinely starred row in favorites mode.
+  useEffect(() => {
+    setFavoriteOverrides(new Map());
+  }, [data]);
 
   const monsters = useMemo(
     () => [...new Set((hunts ?? []).map((h) => h.monster))].sort(),
@@ -499,6 +538,15 @@ export default function HuntsView({ scope, weaponName, partySize, includeFailed 
 
   if (error || loading || !hunts) return <ApiState error={error} loading={loading} />;
   if (hunts.length === 0) {
+    if (favoritesOnly) {
+      return (
+        <EmptyState what={t("hunts.empty.favorites.what")}>
+          <p>{scope.length > 0
+            ? t("hunts.empty.favorites.scope")
+            : t("hunts.empty.favorites.hint")}</p>
+        </EmptyState>
+      );
+    }
     return (
       <EmptyState what={t("hunts.empty.what")}>
         <p>{t("hunts.empty.import")}</p>
@@ -506,11 +554,11 @@ export default function HuntsView({ scope, weaponName, partySize, includeFailed 
     );
   }
 
-  const columns = makeColumns(t);
+  const columns = makeColumns(t, changeFavorite);
 
   return (
     <div className="card">
-      <h2>{t("hunts.title", { count: filtered.length })}</h2>
+      <h2>{t(favoritesOnly ? "hunts.title.favorites" : "hunts.title", { count: filtered.length })}</h2>
       <div className="filters">
         <label className="hunt-search">{t("hunts.search.label")}
           <input type="search" value={search} placeholder={t("hunts.search.placeholder")}
@@ -544,7 +592,10 @@ export default function HuntsView({ scope, weaponName, partySize, includeFailed 
         onRowClick={setSelected}
         isSelected={(r) => r.id === selected?.id}
       />
-      {selected && <HuntPopup hunt={selected} onClose={() => setSelected(null)} />}
+      {selected && (
+        <HuntPopup hunt={selected} onClose={() => setSelected(null)}
+          favoritesOnly={favoritesOnly} />
+      )}
     </div>
   );
 }

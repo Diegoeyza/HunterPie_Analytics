@@ -19,6 +19,7 @@ import { I18nProvider, useT } from "../lib/i18n";
 
 const TAB_IDS = new Set(TABS.map((t) => t.id));
 const FAILED_KEY = "hp.includeFailed";
+const FAVORITES_KEY = "hp.favoritesOnly";
 const UPDATE_KEY = "hp.checkUpdates";
 const SOURCE_KEY = "hp.sourceNoteOpen";
 
@@ -55,6 +56,18 @@ function initialIncludeFailed(): boolean {
   }
 }
 
+/** Favorites mode: URL param wins, then localStorage. */
+function initialFavorites(): boolean {
+  const raw = readParam("favorites");
+  if (raw === "1") return true;
+  if (raw === "0") return false;
+  try {
+    return localStorage.getItem(FAVORITES_KEY) === "1";
+  } catch {
+    return false;
+  }
+}
+
 /** The data-source line starts folded (it is one more row between the toolbar
  *  and the tabs); the ⓘ in the toolbar brings it back. */
 function initialSourceOpen(): boolean {
@@ -84,6 +97,7 @@ function Dashboard() {
   const [weaponName, setWeaponName] = useState<string | null>(null);
   const [partySize, setPartySize] = useState<number | null>(DEFAULT_PARTY_SIZE);
   const [includeFailed, setIncludeFailed] = useState(false);
+  const [favoritesOnly, setFavoritesOnly] = useState(false);
   const [checkUpdates, setCheckUpdates] = useState(true);
   const [scopeReady, setScopeReady] = useState(false);
   const [sourceOpen, setSourceOpen] = useState(false);
@@ -97,6 +111,7 @@ function Dashboard() {
     setScope(ids);
     setPartySize(initialParty());
     setIncludeFailed(initialIncludeFailed());
+    setFavoritesOnly(initialFavorites());
     setCheckUpdates(initialCheckUpdates());
     setSourceOpen(initialSourceOpen());
     // A persisted variant/weapon-name only survives with the same
@@ -146,6 +161,14 @@ function Dashboard() {
     writeParams({ failed: value ? "1" : null });
   };
 
+  const changeFavorites = (value: boolean) => {
+    setFavoritesOnly(value);
+    try {
+      localStorage.setItem(FAVORITES_KEY, value ? "1" : "0");
+    } catch { /* private mode: setting just won't persist */ }
+    writeParams({ favorites: value ? "1" : null });
+  };
+
   const changeSourceOpen = (value: boolean) => {
     setSourceOpen(value);
     try {
@@ -161,7 +184,7 @@ function Dashboard() {
   };
 
   const active = TABS.find((t) => t.id === tab) ?? TABS[0];
-  const ctx: ViewCtx = { scope, variantId: scope.length === 1 ? variantId : null, weaponName: scope.length === 1 ? weaponName : null, clearScope: () => changeScope([]), setScope: changeScope, partySize, includeFailed };
+  const ctx: ViewCtx = { scope, variantId: scope.length === 1 ? variantId : null, weaponName: scope.length === 1 ? weaponName : null, clearScope: () => changeScope([]), setScope: changeScope, partySize, includeFailed, favoritesOnly };
   const health = healthQ.data;
 
   // An in-place update should say what changed: the note ships with the
@@ -266,6 +289,33 @@ function Dashboard() {
           onWeaponName={changeWeaponName}
           partySize={partySize} onParty={changeParty} />
       )}
+      <div className="hunt-mode-bar">
+        <span className="hunt-mode-label">{t("favorites.switch.label")}</span>
+        <div className="seg" role="group" aria-label={t("favorites.switch.aria")}>
+          <button
+            type="button"
+            className={favoritesOnly ? "" : "on"}
+            aria-pressed={!favoritesOnly}
+            onClick={() => changeFavorites(false)}
+          >
+            {t("favorites.switch.all")}
+          </button>
+          <button
+            type="button"
+            className={favoritesOnly ? "on" : ""}
+            aria-pressed={favoritesOnly}
+            onClick={() => changeFavorites(true)}
+          >
+            ★ {t("favorites.switch.only")}
+            {health?.favorites != null ? ` (${health.favorites})` : ""}
+          </button>
+        </div>
+        {favoritesOnly && health?.favorites === 0 && (
+          <p className="hunt-mode-hint" role="status" aria-live="polite">
+            {t("favorites.none")}
+          </p>
+        )}
+      </div>
       <nav className="tabs">
         {TABS.map((tabDef) => (
           <button key={tabDef.id} className={tabDef.id === tab ? "active" : ""} onClick={() => changeTab(tabDef.id)}>

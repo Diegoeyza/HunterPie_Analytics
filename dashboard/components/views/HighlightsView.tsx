@@ -45,7 +45,7 @@ function topByBest(leaders: HighlightLeader[]): HighlightLeader | null {
   }, null);
 }
 
-export default function HighlightsView({ scope, weaponName, partySize, includeFailed }: { scope: number[]; weaponName: string | null; partySize: number | null; includeFailed: boolean }) {
+export default function HighlightsView({ scope, weaponName, partySize, includeFailed, favoritesOnly }: { scope: number[]; weaponName: string | null; partySize: number | null; includeFailed: boolean; favoritesOnly: boolean }) {
   const { t } = useT();
   const opts = useFilterOptions();
   const [monster, setMonster] = useState("");
@@ -63,6 +63,7 @@ export default function HighlightsView({ scope, weaponName, partySize, includeFa
     ...(weaponName && { weapon_name: weaponName }),
     ...(partySize != null && { players: partySize }),
     ...(includeFailed && { include_failed: true }),
+    ...(favoritesOnly && { favorites: 1 }),
   });
 
   const awards = data?.awards ?? [];

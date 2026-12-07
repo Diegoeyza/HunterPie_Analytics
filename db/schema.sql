@@ -60,6 +60,7 @@ CREATE TABLE hunts (
     cart_count              INTEGER NOT NULL DEFAULT 0,
     cleared                 BOOLEAN NOT NULL DEFAULT 0,
     ignored                 BOOLEAN NOT NULL DEFAULT 0,  -- hidden from stats: manual Ignore or the quest-objective filter
+    favorite                BOOLEAN NOT NULL DEFAULT 0,  -- user-starred hunt (favorites filter), independent of visibility
     ignore_reason           TEXT,            -- NULL = visible, 'manual' = user Ignore, 'quest_target' = auto-hidden, 'deleted' = soft-deleted
     deleted_at              TIMESTAMP,       -- soft delete: row kept so dedup can't resurrect it; NULL = live
     is_target               BOOLEAN,         -- quest objective per the companion dump (NULL = unknown)
@@ -82,6 +83,7 @@ CREATE INDEX idx_hunts_quest ON hunts(quest_id);
 CREATE INDEX idx_hunts_stars ON hunts(quest_stars);
 CREATE INDEX idx_hunts_players ON hunts(player_count);
 CREATE INDEX idx_hunts_ignored ON hunts(ignored);
+CREATE INDEX idx_hunts_favorite ON hunts(favorite);
 CREATE INDEX idx_hunts_deleted ON hunts(deleted_at);
 CREATE INDEX idx_hunts_is_target ON hunts(is_target);
 CREATE INDEX idx_hunts_cleared ON hunts(cleared);

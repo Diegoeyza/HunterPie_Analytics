@@ -189,7 +189,7 @@ function BuffTimeline({ lanes, domain, t0, t, nameOf }: {
     </div>
   );
 }
-export default function BuffsView({ scope, partySize }: { scope: number[]; partySize: number | null }) {
+export default function BuffsView({ scope, partySize, favoritesOnly }: { scope: number[]; partySize: number | null; favoritesOnly: boolean }) {
   const { t } = useT();
   const opts = useFilterOptions();
   const [huntId, setHuntId] = useState<number | null>(null);
@@ -246,6 +246,7 @@ export default function BuffsView({ scope, partySize }: { scope: number[]; party
   const huntsQ = useApi<{ hunts: HuntSummary[] }>("/hunts", {
     limit: 200,
     ...(partySize != null && { players: partySize }),
+    ...(favoritesOnly && { favorites: 1 }),
   });
   const hunts = huntsQ.data?.hunts ?? null;
   // Newest hunt with buff data. The plain newest hunt may have none (the
@@ -257,7 +258,11 @@ export default function BuffsView({ scope, partySize }: { scope: number[]; party
   // Default to the latest hunt that has buff data; reset when the current
   // filters leave the selected hunt out of the list.
   useEffect(() => {
-    if (!hunts || hunts.length === 0) return;
+    if (!hunts) return;
+    if (hunts.length === 0) {
+      if (huntId !== null) setHuntId(null);
+      return;
+    }
     if (huntId !== null && hunts.some((h) => h.id === huntId)) return;
     setHuntId((latestWithBuffs ?? hunts[0]).id);
   }, [hunts, latestWithBuffs, huntId]);

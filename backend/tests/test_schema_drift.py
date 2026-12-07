@@ -154,3 +154,30 @@ def test_migrate_v15_hides_only_scripted_omega_jin():
     assert rows[3] == "0::-1"    # Nerscylla was fought and stays visible
     assert rows[4] == "0::-1"    # a real Jin Dahaad hunt is untouched
     assert rows[5] == "0::-1"    # a real Nerscylla hunt is untouched
+
+
+def test_migrate_v16_adds_favorite_to_existing_db():
+    """A shipped v15 DB gains the favorite column/index on upgrade."""
+    from sqlalchemy import text
+
+    fd, path = tempfile.mkstemp(suffix=".db")
+    import os
+    os.close(fd)
+    try:
+        dbmod.init_db(path)
+        eng = dbmod.get_engine(path)
+        with eng.begin() as conn:
+            conn.execute(text("DROP INDEX idx_hunts_favorite"))
+            conn.execute(text("ALTER TABLE hunts DROP COLUMN favorite"))
+            conn.execute(text("PRAGMA user_version=15"))
+
+        assert dbmod.migrate(db_path=path) == 16
+        with eng.connect() as conn:
+            assert "favorite" in {r[1] for r in conn.execute(text(
+                "PRAGMA table_info(hunts)"))}
+            assert "idx_hunts_favorite" in {r[1] for r in conn.execute(text(
+                "PRAGMA index_list(hunts)"))}
+        assert dbmod.migrate(db_path=path) == 16
+    finally:
+        dbmod.dispose_engine(path)
+        Path(path).unlink(missing_ok=True)

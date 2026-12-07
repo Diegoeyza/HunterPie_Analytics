@@ -43,7 +43,7 @@ function buildColumns(t: TFn): ColumnDef<Pairing>[] {
   ];
 }
 
-export default function SynergyView({ scope, variantId, clearScope, partySize, includeFailed }: { scope: number[]; variantId: number | string | null; clearScope: () => void; partySize: number | null; includeFailed: boolean }) {
+export default function SynergyView({ scope, variantId, clearScope, partySize, includeFailed, favoritesOnly }: { scope: number[]; variantId: number | string | null; clearScope: () => void; partySize: number | null; includeFailed: boolean; favoritesOnly: boolean }) {
   const { t } = useT();
   const opts = useFilterOptions();
   const [monster, setMonster] = useState("");
@@ -56,6 +56,7 @@ export default function SynergyView({ scope, variantId, clearScope, partySize, i
     ...(variantId !== null && { variant_id: variantId }),
     ...(partySize != null && { players: partySize }),
     ...(includeFailed && { include_failed: true }),
+    ...(favoritesOnly && { favorites: 1 }),
   });
   const rows = data?.pairings ?? null;
 

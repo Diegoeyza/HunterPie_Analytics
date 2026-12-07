@@ -1606,8 +1606,6 @@ def test_settings_roundtrip_adds_detected_source(tmp_path, monkeypatch):
 
 
 def test_settings_dps_window_roundtrip_and_validation(tmp_path, monkeypatch):
-    from app import settings as app_settings
-
     _isolate_sources(monkeypatch)
     client, _ = make_client()
 
@@ -1770,3 +1768,196 @@ def test_update_run_is_windows_only(monkeypatch):
     client, _ = make_client(None)
     assert client.post("/api/update/run").status_code == 400
 
+
+def _favorite(client, hunt_id, value=True):
+    res = client.patch(f"/api/hunts/{hunt_id}/favorite",
+                       json={"favorite": value})
+    assert res.status_code == 200
+    return res.json()
+
+
+def test_favorites_filter_every_metric():
+    """Every metric/list endpoint narrows its hunt pool to starred hunts."""
+    from sqlalchemy import select
+
+    from app.models import Player
+
+    client, s = make_client(seed_two_hunts)
+    isi = s.execute(select(Player.id).where(
+        Player.display_name == "Isi")).scalar_one()
+    assert client.get("/api/health").json()["favorites"] == 0
+
+    assert _favorite(client, 2) == {"id": 2, "favorite": True}
+
+    # /hunts: only hunt 2, carrying the flag.
+    hunts = client.get("/api/hunts", params={"favorites": 1}).json()["hunts"]
+    assert [h["id"] for h in hunts] == [2]
+    assert hunts[0]["favorite"] is True
+    all_hunts = {h["id"]: h["favorite"] for h in
+                 client.get("/api/hunts").json()["hunts"]}
+    assert all_hunts == {1: False, 2: True}
+
+    # /progress: no point from hunt 1.
+    pts = client.get("/api/progress", params={"favorites": 1}).json()["points"]
+    assert {p["hunt_id"] for p in pts} == {2}
+
+    # /weapons: one hunt per weapon (hunt 1 contributed none).
+    weapons = client.get("/api/weapons", params={"favorites": 1}).json()
+    assert {w["weapon"]: w["hunts"] for w in weapons["weapons"]} == {
+        "HuntingHorn": 1, "GreatSword": 1}
+    assert all(w["weapon"] != "Unknown" for w in weapons["weapons"])
+
+    # /high-scores and /leaderboard.
+    scores = client.get("/api/high-scores",
+                        params={"favorites": 1}).json()["scores"]
+    assert [s["hunt_id"] for s in scores] == [2]
+    leaders = client.get("/api/leaderboard",
+                         params={"favorites": 1}).json()["leaders"]
+    assert {L["player"]: L["hunts"] for L in leaders} == {
+        "Isi": 1, "Pal": 1}
+
+    # /activity: only the hunt-2 day exists.
+    days = client.get("/api/activity", params={"favorites": 1}).json()["days"]
+    assert [(d["date"], d["hunts"]) for d in days] == [("2026-09-07", 1)]
+
+    # /synergy: the solo pairing from hunt 1 is gone.
+    pairings = client.get("/api/synergy",
+                          params={"favorites": 1}).json()["pairings"]
+    assert [p["pairing"] for p in pairings] == ["Isi + Pal"]
+    assert pairings[0]["hunts"] == 1
+
+    # /compare (needs a player scope).
+    points = client.get("/api/compare",
+                        params={"favorites": 1,
+                                "player_ids": str(isi)}).json()["points"]
+    assert [p["hunt_id"] for p in points] == [2]
+
+    # /quests (untracked hunts key off hunt:<id>) and its detail popup.
+    quests = client.get("/api/quests", params={"favorites": 1}).json()["quests"]
+    assert [q["key"] for q in quests] == ["hunt:2"]
+    detail = client.get("/api/quests/detail",
+                        params={"favorites": 1, "key": "hunt:2"}).json()
+    assert [h["id"] for h in detail["hunts"]] == [2]
+    # A non-favorite single-hunt group is absent, not an empty 200.
+    assert client.get("/api/quests/detail",
+                      params={"favorites": 1,
+                              "key": "hunt:1"}).status_code == 404
+
+    # /records: one hunt counted per monster.
+    records = client.get("/api/records",
+                         params={"favorites": 1}).json()["records"]
+    assert [(r["monster"], r["hunts"]) for r in records] == [("Xu Wu", 1)]
+    assert records[0]["fastest"]["hunt_id"] == 2
+
+    # /highlights: only hunt-2 hunters have damage-share rows.
+    shares = client.get("/api/highlights",
+                        params={"favorites": 1}).json()["damage_share"]
+    assert {d["player"]: d["hunts"] for d in shares} == {"Isi": 1, "Pal": 1}
+
+    # /progress/improvement accepts the filter (only one hunt remains).
+    imp = client.get("/api/progress/improvement",
+                     params={"favorites": 1, "player_id": isi}).json()
+    assert imp["groups"] == []
+
+    # /health: the count reflects visible starred hunts.
+    assert client.get("/api/health").json()["favorites"] == 1
+
+
+def test_favorite_toggle_and_404():
+    """PATCH /hunts/{id}/favorite toggles the star; unknown/deleted 404.
+
+    The star is independent of visibility, so ignoring a hunt hides it from
+    the visible favorites count but keeps the flag for when it is restored."""
+    client, _ = make_client(seed_two_hunts)
+    assert client.patch("/api/hunts/9999/favorite",
+                        json={"favorite": True}).status_code == 404
+    assert client.patch("/api/hunts/9999/favorite",
+                        json={"favorite": False}).status_code == 404
+
+    assert _favorite(client, 2, True) == {"id": 2, "favorite": True}
+    assert client.get("/api/health").json()["favorites"] == 1
+    assert _favorite(client, 2, False) == {"id": 2, "favorite": False}
+    assert client.get("/api/health").json()["favorites"] == 0
+
+    # Ignored hunts may still be starred, but not counted as visible.
+    assert _favorite(client, 2, True) == {"id": 2, "favorite": True}
+    assert client.patch("/api/hunts/2/ignore",
+                        json={"ignored": True}).status_code == 200
+    assert client.get("/api/health").json()["favorites"] == 0
+    assert client.get("/api/hunts",
+                      params={"favorites": 1}).json()["hunts"] == []
+    ignored = client.get("/api/hunts",
+                         params={"favorites": 1,
+                                 "include_ignored": 1}).json()["hunts"]
+    assert [(h["id"], h["favorite"]) for h in ignored] == [(2, True)]
+
+    # Restoring visibility brings the star back into the visible count.
+    assert client.patch("/api/hunts/2/ignore",
+                        json={"ignored": False}).status_code == 200
+    assert client.get("/api/health").json()["favorites"] == 1
+
+    # A deleted hunt is 404 for the favorite toggle (like ignore).
+    assert client.delete("/api/hunts/2").status_code == 200
+    assert client.patch("/api/hunts/2/favorite",
+                        json={"favorite": False}).status_code == 404
+    assert client.get("/api/health").json()["favorites"] == 0
+    assert client.post("/api/hunts/2/restore").status_code == 200
+    assert client.get("/api/health").json()["favorites"] == 1
+    rows = client.get("/api/hunts", params={"favorites": 1}).json()["hunts"]
+    assert [(h["id"], h["favorite"]) for h in rows] == [(2, True)]
+
+
+def test_high_scores_include_ignored_respects_favorites():
+    """include_ignored=1 relaxes visibility but never the favorites scope."""
+    client, _ = make_client(seed_two_hunts)
+    assert _favorite(client, 2)["favorite"] is True
+    assert client.patch("/api/hunts/2/ignore",
+                        json={"ignored": True}).status_code == 200
+
+    all_ignored = client.get("/api/high-scores",
+                             params={"include_ignored": 1}).json()["scores"]
+    assert {s["hunt_id"] for s in all_ignored} == {1, 2}
+
+    starred = client.get("/api/high-scores",
+                         params={"include_ignored": 1,
+                                 "favorites": 1}).json()["scores"]
+    assert [s["hunt_id"] for s in starred] == [2]
+
+
+def test_favorites_survive_delete_restore():
+    """The star outlives Ignore and Delete; the visible count follows."""
+    client, _ = make_client(seed_two_hunts)
+    assert _favorite(client, 2)["favorite"] is True
+
+    client.patch("/api/hunts/2/ignore", json={"ignored": True})
+    assert client.get("/api/hunts",
+                      params={"favorites": 1}).json()["hunts"] == []
+    client.patch("/api/hunts/2/ignore", json={"ignored": False})
+    rows = client.get("/api/hunts", params={"favorites": 1}).json()["hunts"]
+    assert [(h["id"], h["favorite"]) for h in rows] == [(2, True)]
+
+    client.delete("/api/hunts/2")
+    assert client.get("/api/health").json()["favorites"] == 0
+    assert client.get("/api/hunts",
+                      params={"favorites": 1}).json()["hunts"] == []
+
+    client.post("/api/hunts/2/restore")
+    rows = client.get("/api/hunts", params={"favorites": 1}).json()["hunts"]
+    assert [(h["id"], h["favorite"]) for h in rows] == [(2, True)]
+    assert client.get("/api/health").json()["favorites"] == 1
+
+
+def test_fresh_db_has_favorite_column_and_version():
+    """Fresh DBs carry the v16 column/index and schema version."""
+    from sqlalchemy import text
+
+    from app.db import LATEST_VERSION
+
+    client, s = make_client()
+    cols = {r[1] for r in s.execute(text("PRAGMA table_info(hunts)"))}
+    assert "favorite" in cols
+    indexes = {r[1] for r in s.execute(text(
+        "SELECT * FROM pragma_index_list('hunts')"))}
+    assert "idx_hunts_favorite" in indexes
+    assert s.execute(text("PRAGMA user_version")).scalar_one() == 16
+    assert LATEST_VERSION == 16

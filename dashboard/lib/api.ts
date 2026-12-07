@@ -153,6 +153,8 @@ export interface ModStatus {
 }
 export interface Health {
   status: string; hunts: number;
+  /** Starred hunts (drives the favorites-mode switch badge/hint). */
+  favorites?: number;
   hunterpie_version?: string; game_version?: string;
   sources?: HealthSource[];
   app_version?: string;
@@ -256,6 +258,8 @@ export interface HuntSummary {
   /** Non-supporter party, for the Hunters cell tooltip (name + rank). */
   party?: { player: string; hunter_rank?: number | null }[];
   ignored: boolean;
+  /** Starred in the hunt manager: favorites-mode tabs only show these. */
+  favorite: boolean;
   /** Soft-deleted from the hunt manager (only listed with include_deleted). */
   deleted?: boolean;
   /** Capture source: "hunterpie" (companion) or "reframework" (mod). */

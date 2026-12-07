@@ -51,6 +51,13 @@ def cleared(include_failed: bool):
     return true() if include_failed else Hunt.cleared.is_(True)
 
 
+def favorite(stmt, favorites_only: bool = False):
+    """Narrow a Hunt-selecting statement to starred hunts."""
+    if favorites_only:
+        return stmt.where(Hunt.favorite.is_(True))
+    return stmt
+
+
 def party(stmt, size: int | None):
     """Narrow a Hunt-selecting statement to hunts with exactly N players.
 

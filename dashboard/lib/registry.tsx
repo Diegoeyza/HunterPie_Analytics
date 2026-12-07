@@ -31,6 +31,8 @@ export interface ViewCtx {
   partySize: number | null;
   /** Count failed (carted-out) hunts in performance stats (settings menu). */
   includeFailed: boolean;
+  /** Global favorites mode: views fetch only `favorites=1` hunts. */
+  favoritesOnly: boolean;
 }
 
 export interface TabDef {
@@ -48,78 +50,78 @@ export const TABS: TabDef[] = [
     id: "progress",
     title: "tab.progress",
     blurb: "tab.progress.blurb",
-    render: (ctx) => <ProgressView scope={ctx.scope} variantId={ctx.variantId} weaponName={ctx.weaponName} clearScope={ctx.clearScope} partySize={ctx.partySize} includeFailed={ctx.includeFailed} />,
+    render: (ctx) => <ProgressView scope={ctx.scope} variantId={ctx.variantId} weaponName={ctx.weaponName} clearScope={ctx.clearScope} partySize={ctx.partySize} includeFailed={ctx.includeFailed} favoritesOnly={ctx.favoritesOnly} />,
   },
   {
     id: "growth",
     title: "tab.growth",
     blurb: "tab.growth.blurb",
-    render: (ctx) => <GrowthView scope={ctx.scope} variantId={ctx.variantId} weaponName={ctx.weaponName} clearScope={ctx.clearScope} partySize={ctx.partySize} setScope={ctx.setScope} includeFailed={ctx.includeFailed} />,
+    render: (ctx) => <GrowthView scope={ctx.scope} variantId={ctx.variantId} weaponName={ctx.weaponName} clearScope={ctx.clearScope} partySize={ctx.partySize} setScope={ctx.setScope} includeFailed={ctx.includeFailed} favoritesOnly={ctx.favoritesOnly} />,
   },
   {
     id: "weapons",
     title: "tab.weapons",
     blurb: "tab.weapons.blurb",
-    render: (ctx) => <WeaponsView scope={ctx.scope} variantId={ctx.variantId} weaponName={ctx.weaponName} clearScope={ctx.clearScope} partySize={ctx.partySize} includeFailed={ctx.includeFailed} />,
+    render: (ctx) => <WeaponsView scope={ctx.scope} variantId={ctx.variantId} weaponName={ctx.weaponName} clearScope={ctx.clearScope} partySize={ctx.partySize} includeFailed={ctx.includeFailed} favoritesOnly={ctx.favoritesOnly} />,
   },
   {
     id: "highlights",
     title: "tab.highlights",
     blurb: "tab.highlights.blurb",
-    render: (ctx) => <HighlightsView scope={ctx.scope} weaponName={ctx.weaponName} partySize={ctx.partySize} includeFailed={ctx.includeFailed} />,
+    render: (ctx) => <HighlightsView scope={ctx.scope} weaponName={ctx.weaponName} partySize={ctx.partySize} includeFailed={ctx.includeFailed} favoritesOnly={ctx.favoritesOnly} />,
   },
   {
     id: "curves",
     title: "tab.curves",
     blurb: "tab.curves.blurb",
-    render: (ctx) => <CurveView scope={ctx.scope} partySize={ctx.partySize} />,
+    render: (ctx) => <CurveView scope={ctx.scope} partySize={ctx.partySize} favoritesOnly={ctx.favoritesOnly} />,
   },
   {
     id: "hunts",
     title: "tab.hunts",
     blurb: "tab.hunts.blurb",
-    render: (ctx) => <HuntsView scope={ctx.scope} weaponName={ctx.weaponName} partySize={ctx.partySize} includeFailed={ctx.includeFailed} />,
+    render: (ctx) => <HuntsView scope={ctx.scope} weaponName={ctx.weaponName} partySize={ctx.partySize} includeFailed={ctx.includeFailed} favoritesOnly={ctx.favoritesOnly} />,
   },
   {
     id: "survival",
     title: "tab.survival",
     blurb: "tab.survival.blurb",
-    render: (ctx) => <SurvivalView scope={ctx.scope} partySize={ctx.partySize} />,
+    render: (ctx) => <SurvivalView scope={ctx.scope} partySize={ctx.partySize} favoritesOnly={ctx.favoritesOnly} />,
   },
   {
     id: "leaderboard",
     title: "tab.leaderboard",
     blurb: "tab.leaderboard.blurb",
-    render: (ctx) => <LeaderboardView scope={ctx.scope} variantId={ctx.variantId} weaponName={ctx.weaponName} clearScope={ctx.clearScope} partySize={ctx.partySize} includeFailed={ctx.includeFailed} />,
+    render: (ctx) => <LeaderboardView scope={ctx.scope} variantId={ctx.variantId} weaponName={ctx.weaponName} clearScope={ctx.clearScope} partySize={ctx.partySize} includeFailed={ctx.includeFailed} favoritesOnly={ctx.favoritesOnly} />,
   },
   {
     id: "high-scores",
     title: "tab.highscores",
     blurb: "tab.highscores.blurb",
-    render: (ctx) => <HighScoreView scope={ctx.scope} variantId={ctx.variantId} weaponName={ctx.weaponName} clearScope={ctx.clearScope} partySize={ctx.partySize} includeFailed={ctx.includeFailed} />,
+    render: (ctx) => <HighScoreView scope={ctx.scope} variantId={ctx.variantId} weaponName={ctx.weaponName} clearScope={ctx.clearScope} partySize={ctx.partySize} includeFailed={ctx.includeFailed} favoritesOnly={ctx.favoritesOnly} />,
   },
   {
     id: "compare",
     title: "tab.compare",
     blurb: "tab.compare.blurb",
-    render: (ctx) => <CompareView scope={ctx.scope} variantId={ctx.variantId} clearScope={ctx.clearScope} partySize={ctx.partySize} includeFailed={ctx.includeFailed} />,
+    render: (ctx) => <CompareView scope={ctx.scope} variantId={ctx.variantId} clearScope={ctx.clearScope} partySize={ctx.partySize} includeFailed={ctx.includeFailed} favoritesOnly={ctx.favoritesOnly} />,
   },
   {
     id: "activity",
     title: "tab.activity",
     blurb: "tab.activity.blurb",
-    render: (ctx) => <ActivityView partySize={ctx.partySize} />,
+    render: (ctx) => <ActivityView partySize={ctx.partySize} favoritesOnly={ctx.favoritesOnly} />,
   },
   {
     id: "synergy",
     title: "tab.synergy",
     blurb: "tab.synergy.blurb",
-    render: (ctx) => <SynergyView scope={ctx.scope} variantId={ctx.variantId} clearScope={ctx.clearScope} partySize={ctx.partySize} includeFailed={ctx.includeFailed} />,
+    render: (ctx) => <SynergyView scope={ctx.scope} variantId={ctx.variantId} clearScope={ctx.clearScope} partySize={ctx.partySize} includeFailed={ctx.includeFailed} favoritesOnly={ctx.favoritesOnly} />,
   },
   {
     id: "buffs",
     title: "tab.buffs",
     blurb: "tab.buffs.blurb",
-    render: (ctx) => <BuffsView scope={ctx.scope} partySize={ctx.partySize} />,
+    render: (ctx) => <BuffsView scope={ctx.scope} partySize={ctx.partySize} favoritesOnly={ctx.favoritesOnly} />,
   },
 ];

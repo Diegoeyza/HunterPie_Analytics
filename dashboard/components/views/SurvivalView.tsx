@@ -93,7 +93,7 @@ function mergeSurvival(
   });
 }
 
-export default function SurvivalView({ scope, partySize }: { scope: number[]; partySize: number | null }) {
+export default function SurvivalView({ scope, partySize, favoritesOnly }: { scope: number[]; partySize: number | null; favoritesOnly: boolean }) {
   const { t } = useT();
   const opts = useFilterOptions();
   const [huntId, setHuntId] = useState<number | null>(null);
@@ -108,6 +108,7 @@ export default function SurvivalView({ scope, partySize }: { scope: number[]; pa
     limit: 200,
     ...(scope.length > 0 && { player_ids: scope.join(",") }),
     ...(partySize != null && { players: partySize }),
+    ...(favoritesOnly && { favorites: 1 }),
   });
   const hunts = huntsQ.data?.hunts ?? null;
 
@@ -131,7 +132,8 @@ export default function SurvivalView({ scope, partySize }: { scope: number[]; pa
   const fetchId = huntId ?? hunts?.[0]?.id ?? null;
   // `null` params skip the request: an empty path would hit `GET /api` (404).
   const curveQ = useApi<SurvivalData>(
-    `/hunts/${fetchId ?? 0}/curve`, fetchId === null ? null : undefined);
+    `/hunts/${fetchId ?? 0}/curve`,
+    fetchId === null ? null : { ...(favoritesOnly && { favorites: 1 }) });
   const curve = curveQ.data && curveQ.data.hunt_id === fetchId ? curveQ.data : null;
   const error = huntsQ.error ?? curveQ.error;
 

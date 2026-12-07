@@ -5,6 +5,7 @@ import { apiInvalidate, apiPatch, apiSend, type HuntSummary } from "../lib/api";
 import { fmtClearTime, fmtDate, fmtDateTime } from "../lib/format";
 import { ApiState, useApi } from "../lib/useApi";
 import Modal from "./Modal";
+import FavoriteButton from "./FavoriteButton";
 import { useToast } from "./Toast";
 import { useT } from "@/lib/i18n";
 import { monsterName } from "@/lib/names";
@@ -20,6 +21,7 @@ export default function HuntsManager() {
   const [confirmId, setConfirmId] = useState<number | null>(null);
   const [showDeleted, setShowDeleted] = useState(false);
   const [overrides, setOverrides] = useState<Map<number, boolean>>(new Map());
+  const [favoriteOverrides, setFavoriteOverrides] = useState<Map<number, boolean>>(new Map());
   const toast = useToast();
   const { t, locale } = useT();
 
@@ -30,18 +32,29 @@ export default function HuntsManager() {
     } : null);
   const hunts = useMemo(() => {
     const list = data?.hunts ?? null;
-    if (!list || overrides.size === 0) return list;
-    return list.map((h) => overrides.has(h.id)
-      ? { ...h, ignored: overrides.get(h.id)! } : h);
-  }, [data, overrides]);
+    if (!list || (overrides.size === 0 && favoriteOverrides.size === 0)) return list;
+    return list.map((h) => {
+      let out = h;
+      if (overrides.has(h.id)) out = { ...out, ignored: overrides.get(h.id)! };
+      if (favoriteOverrides.has(h.id)) out = { ...out, favorite: favoriteOverrides.get(h.id)! };
+      return out;
+    });
+  }, [data, overrides, favoriteOverrides]);
 
   useEffect(() => {
     if (open) {
       setQ("");
       setOverrides(new Map());
+      setFavoriteOverrides(new Map());
       setConfirmId(null);
     }
   }, [open ]);
+
+  // Reconcile optimistic stars with every refetch: the server is the truth
+  // once it answers (the same hunt may have been toggled from the Hunts tab).
+  useEffect(() => {
+    setFavoriteOverrides(new Map());
+  }, [data]);
 
   // Drop a pending confirmation if its hunt vanished (deleted from another
   // tab or hidden by a refetch).
@@ -65,6 +78,10 @@ export default function HuntsManager() {
   const confirmHunt = confirmId != null
     ? hunts?.find((h) => h.id === confirmId) ?? null
     : null;
+
+  const changeFavorite = (id: number, favorite: boolean) => {
+    setFavoriteOverrides((m) => new Map(m).set(id, favorite));
+  };
 
   const toggle = async (h: HuntSummary) => {
     setBusyId(h.id);
@@ -158,6 +175,9 @@ export default function HuntsManager() {
               {filtered.map((h) => (
                 <div key={h.id}
                   className={`hunt-row${h.ignored ? " is-ignored" : ""}${h.deleted ? " is-deleted" : ""}`}>
+                  {!h.deleted && (
+                    <FavoriteButton hunt={h} onChanged={changeFavorite} disabled={busyId === h.id} />
+                  )}
                   <span className="hunt-id">#{h.id}</span>
                   <span className="hunt-main">
                     <strong>{monsterName(h.monster, h.monster_id)}</strong>

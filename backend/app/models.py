@@ -115,6 +115,10 @@ class Hunt(Base):
     cart_count: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
     cleared: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False)
     ignored: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False)
+    # User-starred hunt: a filterable "favorites" scope on top of the normal
+    # visibility rules (an ignored hunt can still be starred).
+    favorite: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False,
+                                           server_default="0")
     # Why the hunt is hidden: NULL = visible, "manual" = a user pressed Ignore,
     # "quest_target" = auto-hidden by the "only quest objectives" setting.
     # Switching that setting off restores only the automatic ones.
@@ -158,6 +162,7 @@ class Hunt(Base):
         Index("idx_hunts_stars", "quest_stars"),
         Index("idx_hunts_players", "player_count"),
         Index("idx_hunts_ignored", "ignored"),
+        Index("idx_hunts_favorite", "favorite"),
         Index("idx_hunts_deleted", "deleted_at"),
         Index("idx_hunts_cleared", "cleared"),
         CheckConstraint("player_count >= 1", name="ck_hunts_player_count"),

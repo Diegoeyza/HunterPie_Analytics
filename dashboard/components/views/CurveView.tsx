@@ -114,7 +114,7 @@ function playerLabel(p: CurvePlayer): string {
 
 
 
-export default function CurveView({ scope, partySize }: { scope: number[]; partySize: number | null }) {
+export default function CurveView({ scope, partySize, favoritesOnly }: { scope: number[]; partySize: number | null; favoritesOnly: boolean }) {
   const { t, locale } = useT();
   const opts = useFilterOptions();
   const [huntId, setHuntId] = useState<number | null>(null);
@@ -134,6 +134,7 @@ export default function CurveView({ scope, partySize }: { scope: number[]; party
     limit: 200,
     ...(scope.length > 0 && { player_ids: scope.join(",") }),
     ...(partySize != null && { players: partySize }),
+    ...(favoritesOnly && { favorites: 1 }),
   });
   const hunts = huntsQ.data?.hunts ?? null;
 
@@ -161,7 +162,10 @@ export default function CurveView({ scope, partySize }: { scope: number[]; party
   useEffect(() => setHiddenPlayers(new Set()), [fetchId]);
   const curveQ = useApi<CurveData>(
     fetchId === null ? "" : `/hunts/${fetchId}/curve`,
-    fetchId === null ? null : { quest_hp: 1 });
+    fetchId === null ? null : {
+      quest_hp: 1,
+      ...(favoritesOnly && { favorites: 1 }),
+    });
   // Keyed fetch: ignore a stale previous-hunt curve while the new one loads.
   const curve = curveQ.data && curveQ.data.hunt_id === fetchId ? curveQ.data : null;
   const error = huntsQ.error ?? curveQ.error;

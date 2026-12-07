@@ -1,4 +1,5 @@
 {
+  "hunts.col.favorite": "Favorite",
   "hunts.col.id": "Hunt",
   "hunts.col.date": "Date",
   "hunts.col.quest": "Quest",
@@ -12,6 +13,7 @@
   "hunts.ofHunt": "of hunt",
   "hunts.npc": "(NPC)",
   "hunts.title": "Hunts ({count}) — every run, latest first. Click a row for party stats and the damage curve.",
+  "hunts.title.favorites": "Favorite hunts ({count}) — starred runs only. Click a row for party stats and the damage curve.",
   "hunts.search.label": "Search",
   "hunts.search.placeholder": "Hunt #, hunter, monster, date…",
   "hunts.search.aria": "Search hunts",
@@ -34,5 +36,11 @@
   "hunts.highlights.sub": "quest awards",
   "hunts.damageShare": "Damage share",
   "hunts.empty.what": "hunts",
-  "hunts.empty.import": "Import hunts with the button above — they land here."
+  "hunts.empty.import": "Import hunts with the button above — they land here.",
+  "hunts.empty.favorites.what": "favorite hunts",
+  "hunts.empty.favorites.hint": "Switch to All hunts or open the hunt manager, then press ★ to star a hunt.",
+  "hunts.empty.favorites.scope": "No favorite hunts for the selected hunters or filters. Star hunts in All hunts, or broaden the scope and filters.",
+  "hunts.favorite.add": "Add hunt #{id} to favorites",
+  "hunts.favorite.remove": "Remove hunt #{id} from favorites",
+  "hunts.favorite.error": "Could not update favorite for hunt #{id}"
 }

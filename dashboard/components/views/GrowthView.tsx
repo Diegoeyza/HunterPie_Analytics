@@ -221,7 +221,7 @@ function GrowthFilters({
   );
 }
 
-export default function GrowthView({ scope, variantId, weaponName, clearScope, setScope, partySize, includeFailed }: { scope: number[]; variantId: number | string | null; weaponName: string | null; clearScope: () => void; setScope: (ids: number[]) => void; partySize: number | null; includeFailed: boolean }) {
+export default function GrowthView({ scope, variantId, weaponName, clearScope, setScope, partySize, includeFailed, favoritesOnly }: { scope: number[]; variantId: number | string | null; weaponName: string | null; clearScope: () => void; setScope: (ids: number[]) => void; partySize: number | null; includeFailed: boolean; favoritesOnly: boolean }) {
   const { t } = useT();
   const GROWTH_MODES = growthModes(t);
   const opts = useFilterOptions();
@@ -246,6 +246,7 @@ export default function GrowthView({ scope, variantId, weaponName, clearScope, s
     ...(variantId !== null && { variant_id: variantId }),
     ...(partySize != null && { players: partySize }),
     ...(includeFailed && { include_failed: true }),
+    ...(favoritesOnly && { favorites: 1 }),
     ...(isTopMode && { top_n: Number(topN) }),
     mode,
     min_instances: Number(minHunts),

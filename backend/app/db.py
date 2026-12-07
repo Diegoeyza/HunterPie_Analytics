@@ -56,7 +56,7 @@ EXTRA_COLUMNS: dict[str, list[tuple[str, str]]] = {
     ],
 }
 
-LATEST_VERSION = 15
+LATEST_VERSION = 16
 
 
 def _sqlite_url(db_path: str | Path) -> str:
@@ -360,6 +360,15 @@ def _migrate_v15(conn) -> None:
         "(SELECT started_at FROM hunts WHERE monster_id = 34)"))
 
 
+def _migrate_v16(conn) -> None:
+    """User-starred hunts: a filterable favorites scope on top of visibility."""
+    _add_missing_columns(conn, "hunts", [
+        ("favorite", "BOOLEAN NOT NULL DEFAULT 0"),
+    ])
+    conn.execute(text(
+        "CREATE INDEX IF NOT EXISTS idx_hunts_favorite ON hunts (favorite)"))
+
+
 # v4/v5 (the REFramework weapon-model experiment) were reverted before release;
 # their tables/columns never existed in a shipped DB, so those versions are
 # intentionally absent. migrate() tolerates the gap in the sequence.
@@ -368,7 +377,8 @@ MIGRATIONS: dict[int, object] = {1: _migrate_v1, 2: _migrate_v2, 3: _migrate_v3,
                                  8: _migrate_v8, 9: _migrate_v9,
                                  10: _migrate_v10, 11: _migrate_v11,
                                  12: _migrate_v12, 13: _migrate_v13,
-                                 14: _migrate_v14, 15: _migrate_v15}
+                                 14: _migrate_v14, 15: _migrate_v15,
+                                 16: _migrate_v16}
 
 
 def migrate(engine=None, db_path: str | Path = DEFAULT_DB_PATH) -> int:

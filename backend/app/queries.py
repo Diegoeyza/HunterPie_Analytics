@@ -71,6 +71,7 @@ __all__ = [
     "UNKNOWN_VARIANT_ID",
     "parse_ids",
     "set_hunt_ignored",
+    "set_hunt_favorite",
     "delete_hunt",
     "restore_hunt",
     "apply_quest_target_filter",
@@ -123,6 +124,17 @@ def set_hunt_ignored(session: Session, hunt_id: int, ignored: bool) -> dict:
     hunt.ignore_reason = "manual" if ignored else None
     session.commit()
     return {"id": hunt.id, "ignored": bool(hunt.ignored)}
+
+
+def set_hunt_favorite(session: Session, hunt_id: int, favorite: bool) -> dict:
+    """Star (or unstar) a hunt for the favorites filter.
+
+    Ignored hunts may still be starred: the star is independent of
+    visibility, so restoring a hidden hunt keeps its star."""
+    hunt = _live_hunt(session, hunt_id)
+    hunt.favorite = bool(favorite)
+    session.commit()
+    return {"id": hunt.id, "favorite": bool(hunt.favorite)}
 
 
 def delete_hunt(session: Session, hunt_id: int) -> dict:
@@ -300,12 +312,15 @@ def set_pin(session: Session, player_id: int, pinned: bool) -> dict:
 def health(session: Session) -> dict:
     hunts = session.execute(
         select(func.count(Hunt.id)).where(filters.visible())).scalar_one()
+    favorites = session.execute(
+        select(func.count(Hunt.id))
+        .where(filters.visible(), Hunt.favorite.is_(True))).scalar_one()
     latest = session.execute(
         select(Hunt.hunterpie_version, Hunt.game_version)
         .where(filters.visible())
         .order_by(Hunt.started_at.desc()).limit(1)
     ).one_or_none()
-    out = {"status": "ok", "hunts": hunts}
+    out = {"status": "ok", "hunts": hunts, "favorites": favorites}
     if latest is not None:
         out["hunterpie_version"], out["game_version"] = latest
     return out
@@ -334,7 +349,8 @@ def hunt_list(session: Session, limit: int = 200,
               party: int | None = None,
               weapon_name: str | None = None,
               source: str | None = None,
-              include_deleted: bool = False) -> dict:
+              include_deleted: bool = False,
+              favorites: bool = False) -> dict:
     stmt = select(Hunt, Monster).join(Monster)
     if not include_ignored:
         stmt = stmt.where(filters.visible())
@@ -342,6 +358,7 @@ def hunt_list(session: Session, limit: int = 200,
         # Deleted hunts are ignored too; the manager's "show deleted" view is
         # the only caller that opts into them.
         stmt = stmt.where(Hunt.deleted_at.is_(None))
+    stmt = filters.favorite(stmt, favorites)
     if player_ids:
         stmt = (stmt.join(HuntPlayer, HuntPlayer.hunt_id == Hunt.id)
                 .where(HuntPlayer.player_id.in_(player_ids))
@@ -396,6 +413,7 @@ def hunt_list(session: Session, limit: int = 200,
          "carts": h.cart_count, "players": h.player_count,
          "party": party.get(h.id, []),
          "ignored": bool(h.ignored),
+         "favorite": bool(h.favorite),
          "deleted": h.deleted_at is not None,
          "source": h.source,
          "has_buffs": h.id in with_buffs,
@@ -445,7 +463,8 @@ def progress(session: Session, monster_id: int | None = None,
              window: int = 5, variant_id: int | str | None = None,
              limit: int | None = None, party: int | None = None,
              weapon_name: str | None = None,
-             include_failed: bool = False) -> dict:
+             include_failed: bool = False,
+             favorites: bool = False) -> dict:
     """FR-3.1: per-hunt DPS + clear time series with rolling average.
 
     ``limit`` keeps only the most recent N hunts (by started_at); None =
@@ -463,6 +482,7 @@ def progress(session: Session, monster_id: int | None = None,
         if stars is not None:
             hq = hq.where(Hunt.quest_stars == stars)
         hq = filters.party(hq, party)
+        hq = filters.favorite(hq, favorites)
         recent = set(session.execute(hq).scalars())
         if not recent:
             return {"points": [], "rolling": [], "window": window}
@@ -495,6 +515,7 @@ def progress(session: Session, monster_id: int | None = None,
     if player_ids:
         stmt = stmt.where(HuntPlayer.player_id.in_(player_ids))
     stmt = filters.party(stmt, party)
+    stmt = filters.favorite(stmt, favorites)
     variant_hunts = resolve_variant_filter(session, player_ids, variant_id)
     if variant_hunts is not None:
         stmt = stmt.where(Hunt.id.in_(variant_hunts))
@@ -578,7 +599,8 @@ def weapon_matrix(session: Session, player_ids: list[int] | None = None,
                    variant_id: int | str | None = None,
                    party: int | None = None,
                    weapon_name: str | None = None,
-                   include_failed: bool = False) -> dict:
+                   include_failed: bool = False,
+                   favorites: bool = False) -> dict:
     """FR-3.2: per-weapon aggregates (supporters excluded).
 
     Avg/peak DPS come from the performance pool (cleared hunts only unless
@@ -591,6 +613,7 @@ def weapon_matrix(session: Session, player_ids: list[int] | None = None,
         .where(HuntPlayer.is_supporter.is_(False), filters.visible())
     )
     stmt = filters.party(stmt, party)
+    stmt = filters.favorite(stmt, favorites)
     if player_ids:
         stmt = stmt.where(HuntPlayer.player_id.in_(player_ids))
     if monster_id is not None:
@@ -632,6 +655,7 @@ def weapon_matrix(session: Session, player_ids: list[int] | None = None,
     if stars is not None:
         unk_stmt = unk_stmt.where(Hunt.quest_stars == stars)
     unk_stmt = filters.party(unk_stmt, party)
+    unk_stmt = filters.favorite(unk_stmt, favorites)
     unknown_hunts = session.execute(unk_stmt).scalar_one()
     rows = [{
         "weapon": name,
@@ -719,7 +743,7 @@ def _monster_hp_points(steps) -> list[dict]:
 
 
 def hunt_curve(session: Session, hunt_id: int, max_points: int = 500,
-               quest_hp: bool = False) -> dict:
+               quest_hp: bool = False, favorites: bool = False) -> dict:
     """FR-3.3: per-player cumulative damage series + monster event spans.
 
     quest_hp=True also returns the HP steps of every sibling hunt from the
@@ -785,13 +809,15 @@ def hunt_curve(session: Session, hunt_id: int, max_points: int = 500,
         select(func.count()).select_from(PlayerHealthStep)
         .where(PlayerHealthStep.hunt_id == hunt_id)).scalar_one()
     if not has_own_hp:
-        php_hunt_ids += session.execute(
+        sibling_hp = (
             select(PlayerHealthStep.hunt_id)
             .join(Hunt, Hunt.id == PlayerHealthStep.hunt_id)
             .where(Hunt.started_at == hunt.started_at,
                    Hunt.id != hunt_id,
-                   Hunt.deleted_at.is_(None))
-            .limit(1)).scalars().all()
+                   Hunt.deleted_at.is_(None)))
+        sibling_hp = filters.favorite(sibling_hp, favorites)
+        php_hunt_ids += session.execute(
+            sibling_hp.limit(1)).scalars().all()
     php_rows = session.execute(
         select(Player.display_name, PlayerHealthStep)
         .join(Player, Player.id == PlayerHealthStep.player_id)
@@ -828,6 +854,7 @@ def hunt_curve(session: Session, hunt_id: int, max_points: int = 500,
     # use the same set.
     sib_stmt = select(Hunt).where(filters.visible())
     sib_stmt = sib_stmt.where(Hunt.started_at == hunt.started_at)
+    sib_stmt = filters.favorite(sib_stmt, favorites)
     siblings = session.execute(
         sib_stmt.order_by(Hunt.id)).scalars().all()
     if not siblings:
@@ -1045,7 +1072,8 @@ def synergy(session: Session, player_ids: list[int] | None = None,
             monster_id: int | None = None, stars: int | None = None,
             variant_id: int | str | None = None,
             party: int | None = None,
-            include_failed: bool = False) -> dict:
+            include_failed: bool = False,
+            favorites: bool = False) -> dict:
     """FR-3.4: aggregate stats keyed by non-supporter teammate pairing.
 
     player_ids narrows to hunts including ALL of those hunters. Hunt counts
@@ -1063,6 +1091,7 @@ def synergy(session: Session, player_ids: list[int] | None = None,
     if stars is not None:
         stmt = stmt.where(Hunt.quest_stars == stars)
     stmt = filters.party(stmt, party)
+    stmt = filters.favorite(stmt, favorites)
     if player_ids:
         # Hunts including ALL scoped hunters (was a Python post-filter over
         # the full table): hunt ids whose distinct scoped-member count
@@ -1107,16 +1136,18 @@ def synergy(session: Session, player_ids: list[int] | None = None,
     return {"pairings": rows}
 
 
-def quest_stats(session: Session, party: int | None = None) -> dict:
+def quest_stats(session: Session, party: int | None = None,
+                favorites: bool = False) -> dict:
     """Per-quest aggregates: same monster, different HP per quest id."""
-    hunts = session.execute(
-        filters.party(
-            select(Hunt, Monster.name)
-            .join(Monster, Monster.id == Hunt.monster_id)
-            .where(filters.visible())
-            .order_by(Hunt.quest_id, Hunt.started_at),
-            party)
-    ).all()
+    stmt = (
+        select(Hunt, Monster.name)
+        .join(Monster, Monster.id == Hunt.monster_id)
+        .where(filters.visible())
+        .order_by(Hunt.quest_id, Hunt.started_at)
+    )
+    stmt = filters.party(stmt, party)
+    stmt = filters.favorite(stmt, favorites)
+    hunts = session.execute(stmt).all()
     by_quest: dict[tuple, dict] = {}
     for hunt, monster_name in hunts:
         # Real quests group by quest_id. Unknown-star slots (e.g. field
@@ -1165,6 +1196,7 @@ def quest_stats(session: Session, party: int | None = None) -> dict:
         .where(HuntPlayer.is_supporter.is_(False), filters.visible())
     )
     hp_stmt = filters.party(hp_stmt, party)
+    hp_stmt = filters.favorite(hp_stmt, favorites)
     hp_rows = session.execute(hp_stmt).all()
     eng = _batch_engagement_s(
         session, hunts_by_id, [(hid, pid) for _d, pid, hid in hp_rows])
@@ -1182,6 +1214,7 @@ def quest_stats(session: Session, party: int | None = None) -> dict:
         .where(MonsterEvent.event_type == "enrage", filters.visible())
     )
     enrage_stmt = filters.party(enrage_stmt, party)
+    enrage_stmt = filters.favorite(enrage_stmt, favorites)
     enrage_rows = session.execute(enrage_stmt).all()
     enrage_by_key: dict[tuple, float] = {}
     for s, e, hid in enrage_rows:
@@ -1210,7 +1243,8 @@ def quest_stats(session: Session, party: int | None = None) -> dict:
 
 
 def quest_hunts(session: Session, key: str,
-                party: int | None = None) -> dict:
+                party: int | None = None,
+                favorites: bool = False) -> dict:
     """One quest-stats group as individual quest instances, for the popup.
 
     key mirrors quest_stats grouping: hunt:<id> (untracked), survey:<qid>:<mid>
@@ -1226,17 +1260,19 @@ def quest_hunts(session: Session, key: str,
             hunt_ids = [int(parts[1])]
         elif kind == "survey" and len(parts) == 3:
             qid, mid = int(parts[1]), int(parts[2])
-            hunt_ids = [hid for (hid,) in session.execute(
-                select(Hunt.id).where(filters.visible(), Hunt.quest_id == qid,
-                                      Hunt.quest_stars.is_(None),
-                                      Hunt.monster_id == mid)
-            ).all()]
+            stmt = (select(Hunt.id)
+                    .where(filters.visible(), Hunt.quest_id == qid,
+                           Hunt.quest_stars.is_(None),
+                           Hunt.monster_id == mid))
+            stmt = filters.favorite(stmt, favorites)
+            hunt_ids = [hid for (hid,) in session.execute(stmt).all()]
         elif kind == "quest" and len(parts) == 2:
             qid = int(parts[1])
-            hunt_ids = [hid for (hid,) in session.execute(
-                select(Hunt.id).where(filters.visible(), Hunt.quest_id == qid,
-                                      Hunt.quest_stars.is_not(None))
-            ).all()]
+            stmt = (select(Hunt.id)
+                    .where(filters.visible(), Hunt.quest_id == qid,
+                           Hunt.quest_stars.is_not(None)))
+            stmt = filters.favorite(stmt, favorites)
+            hunt_ids = [hid for (hid,) in session.execute(stmt).all()]
         else:
             raise ValueError(f"bad quest key: {key!r}")
     except (ValueError, IndexError):
@@ -1249,10 +1285,13 @@ def quest_hunts(session: Session, key: str,
     if not hunt_ids:
         raise KeyError(key)
 
+    hunt_stmt = select(Hunt).where(Hunt.id.in_(hunt_ids))
+    hunt_stmt = filters.favorite(hunt_stmt, favorites)
     hunts = session.execute(
-        select(Hunt).where(Hunt.id.in_(hunt_ids))
-        .order_by(Hunt.started_at.desc())
+        hunt_stmt.order_by(Hunt.started_at.desc())
     ).scalars().all()
+    if not hunts:
+        raise KeyError(key)
     rows = session.execute(
         select(HuntPlayer.hunt_id, HuntPlayer.player_id,
                Player.display_name, Weapon.name, HuntPlayer.total_damage,
@@ -1283,19 +1322,21 @@ def quest_hunts(session: Session, key: str,
     } for h in hunts]}
 
 
-def records(session: Session, party: int | None = None) -> dict:
+def records(session: Session, party: int | None = None,
+            favorites: bool = False) -> dict:
     """Personal bests per monster: fastest clear + highest single-hunt DPS."""
-    rows = session.execute(
-        filters.party(
-            select(Hunt, HuntPlayer, Player.display_name, Weapon.name,
-                   Monster.name, Monster.id)
-            .join(HuntPlayer, HuntPlayer.hunt_id == Hunt.id)
-            .join(Player, Player.id == HuntPlayer.player_id)
-            .outerjoin(Weapon, Weapon.id == HuntPlayer.weapon_id)
-            .join(Monster, Monster.id == Hunt.monster_id)
-            .where(HuntPlayer.is_supporter.is_(False), filters.visible()),
-            party)
-    ).all()
+    stmt = (
+        select(Hunt, HuntPlayer, Player.display_name, Weapon.name,
+               Monster.name, Monster.id)
+        .join(HuntPlayer, HuntPlayer.hunt_id == Hunt.id)
+        .join(Player, Player.id == HuntPlayer.player_id)
+        .outerjoin(Weapon, Weapon.id == HuntPlayer.weapon_id)
+        .join(Monster, Monster.id == Hunt.monster_id)
+        .where(HuntPlayer.is_supporter.is_(False), filters.visible())
+    )
+    stmt = filters.party(stmt, party)
+    stmt = filters.favorite(stmt, favorites)
+    rows = session.execute(stmt).all()
     by_monster: dict[int, dict] = {}
     hunts_by_id = {h.id: h for h, _hp, _n, _w, _m, _mid in rows}
     eng = _batch_engagement_s(
@@ -1337,7 +1378,8 @@ def high_scores(session: Session, player_ids: list[int] | None = None,
                 include_ignored: bool = False,
                 party: int | None = None,
                 weapon_name: str | None = None,
-                include_failed: bool = False) -> dict:
+                include_failed: bool = False,
+                favorites: bool = False) -> dict:
     """Cleared-hunt leaderboard: one row per hunt, ranked.
 
     ``player_ids`` (global hunter scope) narrows to hunts including ANY of
@@ -1363,6 +1405,7 @@ def high_scores(session: Session, player_ids: list[int] | None = None,
     )
     if not include_ignored:
         stmt = stmt.where(filters.visible())
+    stmt = filters.favorite(stmt, favorites)
     if monster_id is not None:
         stmt = stmt.where(Hunt.monster_id == monster_id)
     if stars is not None:
@@ -1449,7 +1492,8 @@ def leaderboard(session: Session, player_ids: list[int] | None = None,
                 variant_id: int | str | None = None,
                 min_hunts: int = 1, party: int | None = None,
                 weapon_name: str | None = None,
-                include_failed: bool = False) -> dict:
+                include_failed: bool = False,
+                favorites: bool = False) -> dict:
     """Best-players ranking: per-hunter aggregates over cleared hunts.
 
     ``player_ids`` (global hunter scope): empty = rank everyone, otherwise
@@ -1476,6 +1520,7 @@ def leaderboard(session: Session, player_ids: list[int] | None = None,
     if weapon_name is not None:
         stmt = stmt.where(HuntPlayer.weapon_name == weapon_name)
     stmt = filters.party(stmt, party)
+    stmt = filters.favorite(stmt, favorites)
     variant_hunts = resolve_variant_filter(session, player_ids, variant_id)
     if variant_hunts is not None:
         stmt = stmt.where(Hunt.id.in_(variant_hunts))
@@ -1506,16 +1551,18 @@ def leaderboard(session: Session, player_ids: list[int] | None = None,
     return {"leaders": leaders}
 
 
-def activity(session: Session, party: int | None = None) -> dict:
+def activity(session: Session, party: int | None = None,
+             favorites: bool = False) -> dict:
     """Hunts per day + clear rate + avg DPS (heatmap fuel)."""
-    rows = session.execute(
-        filters.party(
-            select(Hunt, HuntPlayer.total_damage, HuntPlayer.player_id)
-            .join(HuntPlayer, HuntPlayer.hunt_id == Hunt.id)
-            .where(HuntPlayer.is_supporter.is_(False), filters.visible())
-            .order_by(Hunt.started_at),
-            party)
-    ).all()
+    stmt = (
+        select(Hunt, HuntPlayer.total_damage, HuntPlayer.player_id)
+        .join(HuntPlayer, HuntPlayer.hunt_id == Hunt.id)
+        .where(HuntPlayer.is_supporter.is_(False), filters.visible())
+        .order_by(Hunt.started_at)
+    )
+    stmt = filters.party(stmt, party)
+    stmt = filters.favorite(stmt, favorites)
+    rows = session.execute(stmt).all()
     by_day: dict[str, dict] = {}
     hunts_by_id = {h.id: h for h, _d, _p in rows}
     eng = _batch_engagement_s(
@@ -1542,7 +1589,8 @@ def activity(session: Session, party: int | None = None) -> dict:
 def compare(session: Session, player_ids: list[int], window: int = 5,
               variant_id: int | str | None = None,
               party: int | None = None,
-              include_failed: bool = False) -> dict:
+              include_failed: bool = False,
+              favorites: bool = False) -> dict:
     """Scoped hunters' DPS vs whole-party DPS per hunt (needs a scope)."""
     if not player_ids:
         return {"points": [], "window": window, "scope": []}
@@ -1560,6 +1608,7 @@ def compare(session: Session, player_ids: list[int], window: int = 5,
         .order_by(Hunt.started_at)
     )
     stmt = filters.party(stmt, party)
+    stmt = filters.favorite(stmt, favorites)
     rows = session.execute(stmt).all()
     hunts: dict[int, dict] = {}
     hunts_by_id = {h.id: h for h, _hp in rows}
@@ -1654,7 +1703,8 @@ def highlights(session: Session, player_ids: list[int] | None = None,
                monster_id: int | None = None, stars: int | None = None,
                party: int | None = None,
                weapon_name: str | None = None,
-               include_failed: bool = False) -> dict:
+               include_failed: bool = False,
+               favorites: bool = False) -> dict:
     """Aggregate hunter highlights across hunts: per-award player leaders
     (total / hunts-with / best) plus average damage share per player.
 
@@ -1667,6 +1717,7 @@ def highlights(session: Session, player_ids: list[int] | None = None,
     hunt_stmt = (select(HuntPlayer.hunt_id)
                  .join(Hunt, Hunt.id == HuntPlayer.hunt_id)
                  .where(filters.visible(), filters.cleared(include_failed)))
+    hunt_stmt = filters.favorite(hunt_stmt, favorites)
     if player_ids:
         hunt_stmt = hunt_stmt.where(HuntPlayer.player_id.in_(player_ids))
     if weapon_name is not None:
@@ -1817,7 +1868,8 @@ def progress_improvement(session: Session, player_id: int | None = None, top_n: 
                          weapon_name: str | None = None,
                          include_failed: bool = False,
                          mode: str = DEFAULT_GROWTH_MODE,
-                         min_instances: int = 2) -> dict:
+                         min_instances: int = 2,
+                         favorites: bool = False) -> dict:
     """Analyze player DPS improvement over time, grouped by monster and quest stars.
 
     ``mode`` picks how a group's growth is measured (see GROWTH_MODES);
@@ -1862,6 +1914,7 @@ def progress_improvement(session: Session, player_id: int | None = None, top_n: 
     if stars is not None:
         stmt = stmt.where(Hunt.quest_stars == stars)
     stmt = filters.party(stmt, party)
+    stmt = filters.favorite(stmt, favorites)
 
     # Variant narrowing only applies with an explicit hunter scope
     # (mirrors resolve_variant_filter semantics).

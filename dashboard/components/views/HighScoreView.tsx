@@ -93,7 +93,7 @@ const columnsFor = (t: TFn): ColumnDef<HighScore>[] => [
   },
 ];
 
-export default function HighScoreView({ scope, variantId, weaponName, clearScope, partySize, includeFailed }: { scope: number[]; variantId: number | string | null; weaponName: string | null; clearScope: () => void; partySize: number | null; includeFailed: boolean }) {
+export default function HighScoreView({ scope, variantId, weaponName, clearScope, partySize, includeFailed, favoritesOnly }: { scope: number[]; variantId: number | string | null; weaponName: string | null; clearScope: () => void; partySize: number | null; includeFailed: boolean; favoritesOnly: boolean }) {
   const { t } = useT();
   const opts = useFilterOptions();
   const [monster, setMonster] = useState("");
@@ -112,6 +112,7 @@ export default function HighScoreView({ scope, variantId, weaponName, clearScope
     ...(topN && { limit: Number(topN) }),
     ...(partySize != null && { players: partySize }),
     ...(includeFailed && { include_failed: true }),
+    ...(favoritesOnly && { favorites: 1 }),
   });
   const rows = data?.scores ?? null;
 
