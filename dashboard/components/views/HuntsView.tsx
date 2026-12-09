@@ -591,6 +591,7 @@ export default function HuntsView({ scope, weaponName, partySize, includeFailed,
         getRowId={(r) => String(r.id)}
         onRowClick={setSelected}
         isSelected={(r) => r.id === selected?.id}
+        resetPageKey={`${favoritesOnly}|${monsterFilter}|${resultFilter}|${search}|${scope.join(",")}|${weaponName ?? ""}|${partySize ?? ""}`}
       />
       {selected && (
         <HuntPopup hunt={selected} onClose={() => setSelected(null)}

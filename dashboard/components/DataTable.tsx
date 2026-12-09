@@ -9,7 +9,7 @@ import {
   type ColumnDef,
   type SortingState,
 } from "@tanstack/react-table";
-import { useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { useT } from "@/lib/i18n";
 
 interface Props<T> {
@@ -24,6 +24,11 @@ interface Props<T> {
   onRowClick?: (row: T) => void;
   /** Highlights a row (e.g. the selected one); receives the row. */
   isSelected?: (row: T) => boolean;
+  /** Reset to page 1 when this value changes. Defaults to the row-id set,
+   *  so filters reset the page but an in-place field update does not. Pass a
+   *  filter signature when a view also wants to keep the page across
+   *  rows being added/removed by an inline action. */
+  resetPageKey?: string | number;
 }
 
 const PAGE_OPTIONS = [25, 50, 100];
@@ -42,10 +47,35 @@ export default function DataTable<T>({
   pageSize = 25,
   onRowClick,
   isSelected,
+  resetPageKey,
 }: Props<T>) {
   const { t } = useT();
   const [sorting, setSorting] = useState<SortingState>(initialSort);
   const [pagination, setPagination] = useState({ pageIndex: 0, pageSize });
+
+  // A favorite toggle refetches the list and replaces the data array, but
+  // the visible row set is unchanged. TanStack's default auto-reset would
+  // jump back to page 1 for that; reset only when the row identities change
+  // (filters/imports/deletes), never for an in-place field update.
+  const rowKey = useMemo(
+    () => data.map((row, i) => (getRowId ? getRowId(row, i) : JSON.stringify(row)))
+      .join("\u0000"),
+    [data, getRowId],
+  );
+  const pageResetKey = resetPageKey ?? rowKey;
+  useEffect(() => {
+    setPagination((p) => (p.pageIndex === 0 ? p : { ...p, pageIndex: 0 }));
+  }, [pageResetKey]);
+
+  // Inline actions (e.g. starring a hunt) can remove/add a row without a
+  // filter change. Keep the current page when it still exists; otherwise
+  // clamp to the new last page instead of jumping back to page 1.
+  useEffect(() => {
+    setPagination((p) => {
+      const maxIndex = Math.max(0, Math.ceil(data.length / p.pageSize) - 1);
+      return p.pageIndex > maxIndex ? { ...p, pageIndex: maxIndex } : p;
+    });
+  }, [data.length, pagination.pageSize]);
 
   const table = useReactTable({
     data,
@@ -56,6 +86,7 @@ export default function DataTable<T>({
     getCoreRowModel: getCoreRowModel(),
     getSortedRowModel: getSortedRowModel(),
     getPaginationRowModel: getPaginationRowModel(),
+    autoResetPageIndex: false,
     ...(getRowId ? { getRowId } : {}),
   });
 
