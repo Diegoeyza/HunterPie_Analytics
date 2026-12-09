@@ -144,6 +144,32 @@ def test_loading_lead_dropped_when_mod_enriches():
     assert _offsets(s, PlayerHealthStep, hunt.id)[0] == pytest.approx(0.5)
 
 
+def test_loading_lead_drops_snapshots_before_the_new_origin():
+    """Pre-origin snapshots are removed before the shift, not after it.
+
+    SQLite's ck_snap_ts rejects the intermediate negative offsets. This is
+    the real Dec-8 failure shape: the companion sampled from 0s while the mod
+    proved the quest started at 12s.
+    """
+    s = _session()
+    companion = _companion()
+    companion["snapshots"] = [
+        {"display_name": "Isi", "ts_offset_seconds": float(t),
+         "cumulative_damage": float(t), "instant_dps": 10.0}
+        for t in (0, 5, 10, 18, 30)
+    ]
+    companion["abnormalities"] = []
+    upsert_hunt(s, companion)
+
+    upsert_hunt(s, _mod())
+    s.expire_all()
+    hunt = s.execute(select(Hunt)).scalar_one()
+
+    assert hunt.started_at == T0 + timedelta(seconds=LEAD)
+    assert _offsets(s, DpsSnapshot, hunt.id) == [
+        pytest.approx(18.0 - LEAD), pytest.approx(30.0 - LEAD)]
+
+
 def test_loading_lead_dropped_when_companion_refreshes_mod_hunt():
     """Mod first, companion second: same result, no double rebase."""
     s = _session()

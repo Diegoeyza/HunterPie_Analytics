@@ -201,7 +201,16 @@ def _drop_loading_lead(session: Session, hunt, lead: float) -> None:
     forward. ``quest_time_seconds`` is the game's quest timer, not the
     wall-clock span between the two timestamps, so it must not shrink when
     the start is re-anchored.
+
+    Samples before the new origin are dropped *before* the shift: SQLite's
+    ``ck_snap_ts``/player-HP checks reject the intermediate negative values,
+    and a later ``_clip_pre_quest`` would be too late (the ORM flushes the
+    shifted rows on the next query).
     """
+    for model in (DpsSnapshot, PlayerHealthStep, MonsterHealthStep):
+        session.execute(delete(model).where(
+            model.hunt_id == hunt.id,
+            model.ts_offset_seconds < lead))
     _shift_existing_offsets(session, hunt.id, -lead)
     hunt.started_at = hunt.started_at + timedelta(seconds=lead)
     if hunt.ended_at is not None:
