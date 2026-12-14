@@ -369,6 +369,11 @@ main {
 .seg button + button { border-left: 1px solid var(--border); }
 .seg button:hover { color: var(--text); }
 .seg button.on { background: var(--panel-2); color: var(--text); }
+.seg.derived button.on,
+.seg.derived button.on:hover {
+  background: var(--accent); color: var(--bg);
+  font-weight: 600;
+}
 
 /* Multi-select popover (details/summary) for the highlights filter */
 .multiselect { position: relative; display: inline-flex; }

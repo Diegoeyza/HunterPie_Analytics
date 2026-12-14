@@ -562,7 +562,7 @@ export default function BuffsView({ scope, partySize, favoritesOnly }: { scope: 
                 ))}
               </select>
             </label>
-            <div className="seg" role="group" aria-label={t("buffs.agitator.group")}>
+            <div className="seg derived" role="group" aria-label={t("buffs.agitator.group")}>
               <button
                 type="button"
                 className={showAgitator ? "on" : ""}
