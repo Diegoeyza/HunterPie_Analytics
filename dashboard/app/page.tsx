@@ -44,15 +44,16 @@ function initialParty(): number | null {
   return Number.isInteger(n) && n >= 1 && n <= 8 ? n : loadParty();
 }
 
-/** Include failed hunts in the stats: URL param wins, then localStorage. */
+/** Include failed hunts in the stats: URL param wins, then localStorage.
+ *  Defaults on so a fresh install/reinstall counts them without a toggle. */
 function initialIncludeFailed(): boolean {
   const raw = readParam("failed");
   if (raw === "1") return true;
   if (raw === "0") return false;
   try {
-    return localStorage.getItem(FAILED_KEY) === "1";
+    return localStorage.getItem(FAILED_KEY) !== "0";
   } catch {
-    return false;
+    return true;
   }
 }
 
@@ -96,7 +97,7 @@ function Dashboard() {
   const [variantId, setVariantId] = useState<number | string | null>(null);
   const [weaponName, setWeaponName] = useState<string | null>(null);
   const [partySize, setPartySize] = useState<number | null>(DEFAULT_PARTY_SIZE);
-  const [includeFailed, setIncludeFailed] = useState(false);
+  const [includeFailed, setIncludeFailed] = useState(true);
   const [favoritesOnly, setFavoritesOnly] = useState(false);
   const [checkUpdates, setCheckUpdates] = useState(true);
   const [scopeReady, setScopeReady] = useState(false);
@@ -158,7 +159,7 @@ function Dashboard() {
     try {
       localStorage.setItem(FAILED_KEY, value ? "1" : "0");
     } catch { /* private mode: setting just won't persist */ }
-    writeParams({ failed: value ? "1" : null });
+    writeParams({ failed: value ? null : "0" });
   };
 
   const changeFavorites = (value: boolean) => {

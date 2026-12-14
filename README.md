@@ -307,9 +307,9 @@ No. The mod only *reads* game state and writes JSON; the dashboard only reads
 those JSON files. Both are offline and open source (Apache-2.0).
 
 **Failed hunts don't show up in the stats.**
-That's the default: only cleared hunts feed DPS and rankings. Open **Settings
-(gear) → Include failed hunts** to count carted-out quests too. Clear rates
-always count failures either way.
+Failed hunts are included by default (they feed DPS and rankings too). Turn off
+**Settings (gear) → Include failed hunts** to restrict performance stats to
+cleared hunts. Clear rates always count failures either way.
 
 **A quest is missing entirely.**
 Hunts where no monster ever dropped below **40% HP** are treated as
