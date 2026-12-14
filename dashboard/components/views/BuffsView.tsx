@@ -18,12 +18,17 @@ interface PlayerAbnormalities {
   player: string; abnormalities: AbnormalityEntry[];
 }
 interface EnrageWindow { start: number; end: number | null; }
+interface PeakPerformance {
+  player: string; uptime_s: number; tracked_s: number; pct: number;
+  activations: number; windows: { start: number; end: number }[];
+}
 interface BuffsData {
   monster_id?: number | null;
   hunt_id: number; monster: string; started_at: string;
   clear_s: number | null; first_hit_s: number | null;
   enrage: EnrageWindow[];
   players: PlayerAbnormalities[];
+  peak_performance?: PeakPerformance | null;
 }
 interface MonsterStatusWindow {
   id: string; name: string; kind: string; start: number; end: number | null;
@@ -38,6 +43,9 @@ interface MonsterStatusData {
 /** Derived, not stored: Agitator is active while this hunt's monster is
  *  enraged. The id must never collide with a companion abnormality id. */
 const AGITATOR_ID = "enrage.agitator";
+/** Derived, not stored: Peak Performance is active while the local player's
+ *  HP is full. The id must never collide with a companion abnormality id. */
+const PEAK_ID = "derived.peak_performance";
 
 interface UptimeRow {
   player: string; id: string; name: string; category: string;
@@ -224,6 +232,21 @@ export default function BuffsView({ scope, partySize, favoritesOnly }: { scope: 
       localStorage.setItem(AGITATOR_KEY, v ? "1" : "0");
     } catch { /* private mode: toggle just won't persist */ }
   };
+  // Toggle: add the derived Peak Performance row/lane (local player full HP).
+  const PEAK_KEY = "hpa.buffsPeakPerformance";
+  const [showPeak, setShowPeak] = useState<boolean>(() => {
+    try {
+      return localStorage.getItem(PEAK_KEY) === "1";
+    } catch {
+      return false;
+    }
+  });
+  const setPeakPersist = (v: boolean) => {
+    setShowPeak(v);
+    try {
+      localStorage.setItem(PEAK_KEY, v ? "1" : "0");
+    } catch { /* private mode: toggle just won't persist */ }
+  };
   // Sub-tab: player buffs (what the companion records) vs the monster's
   // own status windows. No toggle is meaningful on the Monster side, so it
   // is hidden there and persists independently of the player controls.
@@ -322,6 +345,37 @@ export default function BuffsView({ scope, partySize, favoritesOnly }: { scope: 
     return { row: base, lane: { ...base, windows } };
   }, [data, showAgitator, t0]);
 
+  /** Derived Peak Performance row/lane: the local player's full-HP windows,
+   *  measured with the same origin/denominator as every recorded buff. */
+  const peakPerf = useMemo((): { row: UptimeRow; lane: BuffLane } | null => {
+    const peakData = data?.peak_performance;
+    if (!data || !showPeak || !peakData || peakData.windows.length === 0) {
+      return null;
+    }
+    const clearS = data.clear_s ?? 1;
+    const denom = Math.max(clearS - t0, 0.001);
+    let uptime = 0;
+    let activations = 0;
+    const windows: BuffWindow[] = [];
+    for (const w of peakData.windows) {
+      if (w.end <= t0) continue;  // full-HP window ended before the origin
+      const start = Math.max(w.start, t0);
+      const end = Math.min(w.end, clearS);
+      if (end <= start) continue;
+      uptime += end - start;
+      activations += 1;
+      windows.push({ start: w.start, end: w.end, open: false });
+    }
+    if (activations === 0) return null;
+    windows.sort((a, b) => a.start - b.start);
+    const base = {
+      player: peakData.player, id: PEAK_ID, name: "Peak Performance",
+      category: "Skills",
+      uptime_s: uptime, pct: (uptime / denom) * 100, activations,
+    };
+    return { row: base, lane: { ...base, windows } };
+  }, [data, showPeak, t0]);
+
   const rows = useMemo((): UptimeRow[] => {
     if (!data) return [];
     const clearS = data.clear_s ?? 1;
@@ -353,8 +407,9 @@ export default function BuffsView({ scope, partySize, favoritesOnly }: { scope: 
       }
     }
     if (agitator) result.push(agitator.row);
+    if (peakPerf) result.push(peakPerf.row);
     return result;
-  }, [data, basis, agitator]);
+  }, [data, basis, agitator, peakPerf]);
 
   const filtered = useMemo(() => {
     if (!catFilter) return rows;
@@ -392,10 +447,11 @@ export default function BuffsView({ scope, partySize, favoritesOnly }: { scope: 
       lane.windows.sort((a, b) => a.start - b.start);
     }
     if (agitator) out.push(agitator.lane);
+    if (peakPerf) out.push(peakPerf.lane);
     out.sort((a, b) => b.pct - a.pct);
     if (!catFilter) return out;
     return out.filter((l) => l.category === catFilter);
-  }, [data, catFilter, basis, agitator]);
+  }, [data, catFilter, basis, agitator, peakPerf]);
 
   /** X domain: quest duration, or the furthest observed window end when
    *  clear_s is unknown (ongoing hunt). */
@@ -460,10 +516,10 @@ export default function BuffsView({ scope, partySize, favoritesOnly }: { scope: 
 
   const categories = useMemo(() => [...new Set(rows.map((r) => r.category))].sort(), [rows]);
 
-  /** Resolve a buff/skill label: the derived Agitator row is UI-only. */
+  /** Resolve a buff/skill label: derived rows are UI-only. */
   const nameOf = (id: string, name: string) => id === AGITATOR_ID
     ? t("buffs.agitator.name")
-    : abnormalityName(id, name);
+    : id === PEAK_ID ? t("buffs.peak.name") : abnormalityName(id, name);
   const monsterStatusOf = (id: string, name: string) => monsterStatusName(t, id, name);
 
   if (error) return <ApiState error={error} loading={false} />;
@@ -516,6 +572,15 @@ export default function BuffsView({ scope, partySize, favoritesOnly }: { scope: 
               >
                 {t("buffs.agitator.name")}
               </button>
+              <button
+                type="button"
+                className={showPeak ? "on" : ""}
+                aria-pressed={showPeak}
+                onClick={() => setPeakPersist(!showPeak)}
+                title={t("buffs.peak.title")}
+              >
+                {t("buffs.peak.name")}
+              </button>
             </div>
             <div className="seg" role="group" aria-label={t("buffs.view.group")}>
               <button type="button" className={view === "table" ? "on" : ""}
@@ -565,6 +630,9 @@ export default function BuffsView({ scope, partySize, favoritesOnly }: { scope: 
                 {t("buffs.noEnrage.before")}<b>HunterPie Analytics companion</b>{t("buffs.noEnrage.after")}
               </p>
             )}
+            {showPeak && !peakPerf && (
+              <p className="blurb">{t("buffs.noPeak")}</p>
+            )}
             {filtered.length === 0 ? (
               catFilter ? (
                 <p className="blurb">{t("buffs.empty.category", { category: categoryName(t, catFilter) })}</p>
@@ -593,14 +661,14 @@ export default function BuffsView({ scope, partySize, favoritesOnly }: { scope: 
                   getRowId={(r) => `${r.player}|${r.id}|${r.category}`}
                 />
                 <p className="blurb">
-                  {t("buffs.note.table")}{agitator ? t("buffs.note.tableAgitator") : ""}
+                  {t("buffs.note.table")}{agitator ? t("buffs.note.tableAgitator") : ""}{peakPerf ? t("buffs.note.tablePeak") : ""}
                 </p>
               </>
             ) : (
               <>
                 <BuffTimeline lanes={lanes} domain={domain} t0={t0} t={t} nameOf={nameOf} />
                 <p className="blurb">
-                  {t("buffs.note.timeline")}{agitator ? t("buffs.note.timelineAgitator") : ""}
+                  {t("buffs.note.timeline")}{agitator ? t("buffs.note.timelineAgitator") : ""}{peakPerf ? t("buffs.note.timelinePeak") : ""}
                 </p>
               </>
             )}

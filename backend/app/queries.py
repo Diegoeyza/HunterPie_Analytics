@@ -9,7 +9,7 @@ import json
 import statistics
 from datetime import UTC, datetime
 
-from sqlalchemy import func, select, update
+from sqlalchemy import func, or_, select, update
 from sqlalchemy.orm import Session
 
 from . import filters, monster_status
@@ -708,6 +708,129 @@ def _survival_stats(points: list[tuple[float, float]]) -> dict:
             "samples": len(points)}
 
 
+def _peak_performance(points: list[tuple[float, float]]) -> dict:
+    """Full-HP windows for the local player (Peak Performance proxy).
+
+    Uses the same valid intervals and full-HP threshold as ``_survival_stats``
+    so the shaded bands and uptime agree with the table's Full HP column.
+    """
+    windows: list[dict] = []
+    uptime = 0.0
+    total = 0.0
+    activations = 0
+    start: float | None = None
+    end: float | None = None
+    for (t0, hp0), (t1, _hp1) in zip(points, points[1:], strict=False):
+        dt = t1 - t0
+        if dt <= 0 or dt > _SURVIVAL_MAX_GAP:
+            if start is not None:
+                windows.append({"start": start, "end": end})
+                start = end = None
+            continue
+        total += dt
+        if hp0 >= 0.995:
+            uptime += dt
+            if start is None:
+                start = t0
+                activations += 1
+            end = t1
+        elif start is not None:
+            windows.append({"start": start, "end": end})
+            start = end = None
+    if start is not None:
+        windows.append({"start": start, "end": end})
+    return {
+        "uptime_s": uptime,
+        "tracked_s": total,
+        "pct": (uptime / total) * 100 if total > 0 else 0.0,
+        "activations": activations,
+        "windows": windows,
+    }
+
+
+def _local_player_id(session: Session, hunt_id: int,
+                     participants: set[int]) -> int | None:
+    """Best-effort identity of the local player among a hunt's HP players.
+
+    The mod marks only the local player with ``weapon_name`` / gear
+    fingerprint; older or partial captures fall back to a solo hunt or the
+    account's most frequently marked player.
+    """
+    marker = or_(HuntPlayer.weapon_name.is_not(None),
+                 HuntPlayer.gear_raw.is_not(None),
+                 HuntPlayer.gear_element.is_not(None),
+                 HuntPlayer.gear_affinity.is_not(None))
+    marked = session.execute(
+        select(HuntPlayer.player_id).where(
+            HuntPlayer.hunt_id == hunt_id, marker)
+    ).scalars().all()
+    if len(marked) == 1:
+        return marked[0] if marked[0] in participants else None
+    if len(participants) == 1:
+        return next(iter(participants))
+    local_counts = session.execute(
+        select(HuntPlayer.player_id, func.count().label("n"))
+        .where(marker)
+        .group_by(HuntPlayer.player_id)
+        .order_by(func.count().desc(), func.max(HuntPlayer.hunt_id).desc())
+    ).all()
+    for pid, _count in local_counts:
+        if pid in participants:
+            return pid
+    return None
+
+
+def _player_hp_rows(session: Session, hunt_id: int,
+                    favorites: bool = False):
+    """HP rows for a hunt, borrowing from a sibling when needed.
+
+    Player HP is quest-wide, so a sibling of a multi-monster quest (e.g. a
+    monster the mod skipped as a bystander) borrows it: siblings share
+    started_at, so their offsets line up exactly.
+    """
+    hunt = session.get(Hunt, hunt_id)
+    php_hunt_ids = [hunt_id]
+    has_own_hp = session.execute(
+        select(func.count()).select_from(PlayerHealthStep)
+        .where(PlayerHealthStep.hunt_id == hunt_id)).scalar_one()
+    if not has_own_hp and hunt is not None:
+        sibling_hp = (
+            select(PlayerHealthStep.hunt_id)
+            .join(Hunt, Hunt.id == PlayerHealthStep.hunt_id)
+            .where(Hunt.started_at == hunt.started_at,
+                   Hunt.id != hunt_id,
+                   Hunt.deleted_at.is_(None)))
+        sibling_hp = filters.favorite(sibling_hp, favorites)
+        php_hunt_ids += session.execute(
+            sibling_hp.limit(1)).scalars().all()
+    return session.execute(
+        select(Player.id, Player.display_name, PlayerHealthStep)
+        .join(Player, Player.id == PlayerHealthStep.player_id)
+        .where(PlayerHealthStep.hunt_id.in_(php_hunt_ids))
+        .order_by(Player.display_name, PlayerHealthStep.ts_offset_seconds)
+    ).all()
+
+
+def _hunt_peak_performance(session: Session, hunt_id: int,
+                           favorites: bool = False) -> dict | None:
+    rows = _player_hp_rows(session, hunt_id, favorites)
+    if not rows:
+        return None
+    grouped: dict[str, list] = {}
+    name_by_id: dict[int, str] = {}
+    for pid, name, row in rows:
+        grouped.setdefault(name, []).append(row)
+        name_by_id.setdefault(pid, name)
+    local_id = _local_player_id(session, hunt_id, set(name_by_id))
+    local_name = name_by_id.get(local_id) if local_id is not None else None
+    if local_name is None or local_name not in grouped:
+        return None
+    peak = _peak_performance(
+        [(r.ts_offset_seconds, r.hp_fraction) for r in grouped[local_name]])
+    peak["player"] = local_name
+    return peak
+
+
 def _anchor_dps_origin(points: list[dict]) -> None:
     """Start a damage series at quest time 0.
 
@@ -801,33 +924,11 @@ def hunt_curve(session: Session, hunt_id: int, max_points: int = 500,
         .order_by(MonsterHealthStep.ts_offset_seconds)
     ).scalars().all()
     # Per-player HP samples (REFramework mod only; empty for companion hunts).
-    # Player HP is quest-wide, so a sibling of a multi-monster quest (e.g. a
-    # monster the mod skipped as a bystander) borrows it: siblings share
-    # started_at, so their offsets line up exactly.
-    php_hunt_ids = [hunt_id]
-    has_own_hp = session.execute(
-        select(func.count()).select_from(PlayerHealthStep)
-        .where(PlayerHealthStep.hunt_id == hunt_id)).scalar_one()
-    if not has_own_hp:
-        sibling_hp = (
-            select(PlayerHealthStep.hunt_id)
-            .join(Hunt, Hunt.id == PlayerHealthStep.hunt_id)
-            .where(Hunt.started_at == hunt.started_at,
-                   Hunt.id != hunt_id,
-                   Hunt.deleted_at.is_(None)))
-        sibling_hp = filters.favorite(sibling_hp, favorites)
-        php_hunt_ids += session.execute(
-            sibling_hp.limit(1)).scalars().all()
-    php_rows = session.execute(
-        select(Player.display_name, PlayerHealthStep)
-        .join(Player, Player.id == PlayerHealthStep.player_id)
-        .where(PlayerHealthStep.hunt_id.in_(php_hunt_ids))
-        .order_by(Player.display_name, PlayerHealthStep.ts_offset_seconds)
-    ).all()
+    php_rows = _player_hp_rows(session, hunt_id, favorites)
     player_hp: list[dict] = []
     survival: list[dict] = []
     grouped: dict[str, list] = {}
-    for name, row in php_rows:
+    for _pid, name, row in php_rows:
         grouped.setdefault(name, []).append(row)
     for name, rows in grouped.items():
         pts = [{"t": r.ts_offset_seconds, "hp": r.hp_fraction,
@@ -1013,6 +1114,7 @@ def hunt_abnormalities(session: Session, hunt_id: int) -> dict:
         "first_hit_s": first_hit,
         "enrage": enrage,
         "players": list(players.values()),
+        "peak_performance": _hunt_peak_performance(session, hunt_id),
     }
 
 

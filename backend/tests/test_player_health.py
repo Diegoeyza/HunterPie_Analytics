@@ -961,3 +961,82 @@ def test_companion_refresh_drops_dirty_saved_mod_hp():
         s.close()
         dispose_engine(path)
         os.unlink(path)
+
+
+def test_peak_performance_windows_and_gap():
+    from app.queries import _peak_performance
+
+    peak = _peak_performance([
+        (0.0, 1.0), (5.0, 1.0), (10.0, 0.8), (15.0, 0.8),
+        (20.0, 1.0), (25.0, 1.0),
+    ])
+    assert peak["activations"] == 2
+    assert peak["uptime_s"] == 15.0
+    assert peak["tracked_s"] == 25.0
+    assert peak["pct"] == 60.0
+    assert peak["windows"] == [
+        {"start": 0.0, "end": 10.0},
+        {"start": 20.0, "end": 25.0},
+    ]
+    # A >6 s loading/alt-tab gap is not bridged and adds no fake uptime.
+    gapped = _peak_performance([(0.0, 1.0), (5.0, 1.0), (35.0, 1.0), (40.0, 1.0)])
+    assert gapped["uptime_s"] == 10.0
+    assert gapped["tracked_s"] == 10.0
+    assert gapped["pct"] == 100.0
+    assert gapped["windows"] == [
+        {"start": 0.0, "end": 5.0},
+        {"start": 35.0, "end": 40.0},
+    ]
+
+
+def test_abnormalities_peak_performance_uses_local_player_only():
+    from app.ingest import upsert_hunt
+
+    start = datetime(2026, 9, 6, 3, 0)
+    payload = health_payload(start, external="peak-local")
+    # Two hunters; the local marker (weapon_name) is on Isi, not Buddy.
+    payload["players"] = [
+        {"display_name": "Buddy", "weapon_id": 3, "total_damage": 500.0,
+         "peak_dps": 25.0, "hunter_rank": 100, "is_supporter": False},
+        {"display_name": "Isi", "weapon_id": 6, "total_damage": 1000.0,
+         "peak_dps": 50.0, "hunter_rank": 210, "is_supporter": False,
+         "weapon_name": "War Conga"},
+    ]
+    payload["player_health"] = [
+        {"display_name": "Buddy", "ts_offset_seconds": t, "hp_fraction": 0.6,
+         "red_fraction": 0.0, "max_hp": 150.0} for t in (0.0, 5.0, 10.0)
+    ] + [
+        {"display_name": "Isi", "ts_offset_seconds": t, "hp_fraction": f,
+         "red_fraction": 0.0, "max_hp": 150.0}
+        for t, f in [(0.0, 1.0), (5.0, 1.0), (10.0, 0.8),
+                     (15.0, 0.8), (20.0, 1.0), (25.0, 1.0)]
+    ]
+
+    def seed(s):
+        from app.models import Monster, Weapon
+        s.add_all([Monster(id=31, name="Xu Wu"),
+                   Weapon(id=6, name="HuntingHorn",
+                          weapon_type="HuntingHorn"),
+                   Weapon(id=3, name="DualBlades", weapon_type="DualBlades")])
+        s.flush()
+        upsert_hunt(s, payload)
+
+    client, s, path = make_client(seed)
+    try:
+        hunt_id = client.get("/api/hunts").json()["hunts"][0]["id"]
+        detail = client.get(f"/api/hunts/{hunt_id}/abnormalities").json()
+        peak = detail["peak_performance"]
+        assert peak is not None
+        assert peak["player"] == "Isi"
+        assert peak["uptime_s"] == 15.0
+        assert peak["tracked_s"] == 25.0
+        assert peak["pct"] == 60.0
+        assert peak["activations"] == 2
+        assert peak["windows"] == [
+            {"start": 0.0, "end": 10.0},
+            {"start": 20.0, "end": 25.0},
+        ]
+    finally:
+        s.close()
+        dispose_engine(path)
+        os.unlink(path)
