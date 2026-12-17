@@ -9,10 +9,10 @@ a mod-only page keeps the Lua mod clean).
 
 ## Files to upload
 
-- **Main file:** `HuntDumper-0.12.8.zip` — already laid out as
+- **Main file:** `HuntDumper-0.12.9.zip` — already laid out as
   `reframework\autorun\hunt_dumper.lua` + `README.txt`. Works with Vortex and
   with a plain extract into the game folder.
-- Optional: `hunt-dumper-0.12.8.zip` — flat drop-in (script + `INSTALL.txt`);
+- Optional: `hunt-dumper-0.12.9.zip` — flat drop-in (script + `INSTALL.txt`);
   this is the **Hunt Dumper Lua** optional file, keep its version in sync too.
 - **Do not** upload `HunterPieAnalytics-Setup-*.exe`; link the GitHub Releases
   page from the description instead.
@@ -20,7 +20,7 @@ a mod-only page keeps the Lua mod clean).
 ## Listing details
 
 - **Name:** HuntDumper — Quest Awards & HP Curve Export
-- **Version:** `0.12.8` (from `reframework/hunt_dumper.lua`)
+- **Version:** `0.12.9` (from `reframework/hunt_dumper.lua`)
 - **Category:** Miscellaneous (or Utilities). REFramework Lua mods usually sit
   under Miscellaneous.
 - **Requirements:** [REFramework for MH Wilds](https://github.com/praydog/REFramework) — add it as a
@@ -39,6 +39,14 @@ a mod-only page keeps the Lua mod clean).
 
 HuntDumper records your hunts and a companion dashboard turns them into charts: DPS and clear-time trends, per-party damage curves with the monster's HP overlay, per-hunter survival, weapon breakdowns, hunter ranks, and the 30 quest-end awards (hunter highlights). The dashboard now runs in English or Japanese. Everything runs on your own PC — no account, no cloud.
 
+[b][size=4]New in the dashboard (1.4.0)[/size][/b]
+[list]
+[*][b]Favorites.[/b] Star hunts from the Hunts tab or the header Hunts manager, then flip the Favorites switch to filter every tab to starred hunts. Stars are global per hunt.
+[*][b]Peak Performance in Buffs.[/b] A new derived toggle next to Agitator shows the local player's full-HP uptime from Survival HP samples as a table row and timeline lane.
+[*][b]Game 1.43 fixes.[/b] Failed hunts are kept and counted; import no longer errors when the companion starts before the mod; failed hunts are included by default.
+[*][b]Stable Hunts page.[/b] Starring a hunt or switching favorites keeps your current table page.
+[/list]
+
 [b][size=4]New in the dashboard (1.3.2)[/size][/b]
 [list]
 [*][b]Japanese awards reviewed.[/b] The 30 quest-award names and explanations now use the game's quest-results wording from a native review (助太刀の達人, ふらふら, ねらい上手, ジャストな反撃 …).
@@ -50,6 +58,11 @@ HuntDumper records your hunts and a companion dashboard turns them into charts: 
 [b][size=4]New in the dashboard (1.3.1)[/size][/b]
 [list]
 [*][b]Weapon names match the game.[/b] The hunt filters read the weapon name the mod records; 0.12.7 could record a catalogue placeholder for some TU4 Gogma weapons. Those entries are removed, and the hunt falls back to its weapon class until a new hunt is recorded.
+[/list]
+
+[b][size=4]New in HuntDumper 0.12.9 (optional)[/size][/b]
+[list]
+[*][b]1.43 failed-result detection.[/b] Reads the FixQuestFailed flag so carted-out quests on game 1.43 are reported as failed instead of falling back to success. This mod update is optional: the dashboard and earlier dumps work with 0.12.8.
 [/list]
 
 [b][size=4]New in HuntDumper 0.12.8[/size][/b]
@@ -119,7 +132,7 @@ HuntDumper records your hunts and a companion dashboard turns them into charts: 
 [b][size=4]Install — REFramework side[/size][/b]
 [list=1]
 [*]Install REFramework for MH Wilds first.
-[*]Extract HuntDumper 0.12.8 (Main file) into your game folder so you get [code]...\steamapps\common\MonsterHunterWilds\reframework\autorun\hunt_dumper.lua[/code]. (Vortex: install the archive normally.)
+[*]Extract HuntDumper 0.12.9 (Main file) into your game folder so you get [code]...\steamapps\common\MonsterHunterWilds\reframework\autorun\hunt_dumper.lua[/code]. (Vortex: install the archive normally.)
 [*]Open the in-game REFramework menu -> HuntDumper to confirm it is enabled.
 [/list]
 
@@ -137,8 +150,8 @@ MO2 redirects writes made inside the game folder into its instance's [code]overw
 
 [b][size=4]Notes[/size][/b]
 [list]
-[*]Use HuntDumper 0.12.8 or newer for correct party HP, Survival and weapon names. 0.11+ still exports awards and the monster HP curve, but party HP can be assigned to the wrong hunter and 0.12.7 can name a TU4 Gogma weapon with a catalogue placeholder.
-[*]Hunts recorded with older versions keep the mapping and weapon name they were recorded with; re-record a hunt with 0.12.8 to get the corrected party HP and weapon name.
+[*]Use HuntDumper 0.12.8 or newer for correct party HP, Survival and weapon names; 0.12.9 is an optional update for 1.43 failed-quest detection. 0.11+ still exports awards and the monster HP curve, but party HP can be assigned to the wrong hunter and 0.12.7 can name a TU4 Gogma weapon with a catalogue placeholder.
+[*]Hunts recorded with older versions keep the mapping and weapon name they were recorded with; re-record a hunt with 0.12.8+ to get the corrected party HP and weapon name.
 [*]Hunter ranks appear for hunts recorded with the updated companion; older dumps without rank stay blank.
 [*]Buffs (consumable/skill/song/debuff uptime) require the companion — the mod has not exported them since 0.12.0.
 [*]The Japanese UI is a first pass: the interface, monster and skill names are reviewed for terminology, quest-award names are pending a native reviewer. Send corrections and they will ship in a 1.3.x patch.
@@ -193,7 +206,7 @@ Buffs table at `?lang=ja`); the review-sheet run already produces them under
   not hosted on Nexus — link the GitHub Releases page and `SHA256SUMS.txt`.
 - **No monetization:** Nexus forbids paywalling; keep everything free.
 - **Versioning:** keep the Nexus file version in sync with the Lua `VERSION` and
-  the GitHub release tag. The 1.3.2 release ships HuntDumper **0.12.8**; upload
+  the GitHub release tag. The 1.4.0 release ships HuntDumper **0.12.9**; upload
   that zip as the main file and update the version on the page.
 - **Keep the pages linked:** add the Nexus URL to the GitHub README and the
   GitHub release URL to the Nexus description.
@@ -203,8 +216,8 @@ Buffs table at `?lang=ja`); the review-sheet run already produces them under
 - [x] Build `HuntDumper-0.12.7.zip` (release asset).
 - [x] Create the MH Wilds mod page; upload the main file.
 - [x] Add REFramework as a requirement.
-- [ ] Upload `HuntDumper-0.12.8.zip`, set the page version to 0.12.8.
-- [ ] Paste the 1.3.2 description; set credits and permissions.
+- [ ] Upload `HuntDumper-0.12.9.zip`, set the page version to 0.12.9.
+- [ ] Paste the 1.4.0 description; set credits and permissions.
 - [ ] Add one Japanese-UI gallery screenshot.
 - [x] Link the GitHub Releases page (no installer upload).
 - [x] Add the Nexus link to the GitHub README and vice versa.
