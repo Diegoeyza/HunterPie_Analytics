@@ -114,7 +114,7 @@ quest results screen (native review, 2026-11).
 | `scope.search.noMatches` | no matches | 一致なし |  |
 
 ## Settings dialog, update pill, mod pill, What's new
-<sub>locales/*/settings.json · 100 strings</sub>
+<sub>locales/*/settings.json · 103 strings</sub>
 
 | key | English | 日本語 | source |
 | --- | --- | --- | --- |
@@ -151,6 +151,9 @@ quest results screen (native review, 2026-11).
 | `changelog.1.4.0.4` | Buffs now has a derived Peak Performance toggle next to Agitator: it shows the local player's full-HP uptime as a table row and timeline lane. Active derived toggles are highlighted. | バフタブに挑戦者の隣の派生トグルとしてフルチャージを追加しました。ローカルプレイヤーのHP満タン稼働時間を表の行とタイムラインのレーンで表示します。有効な派生トグルは強調表示されます。 |  |
 | `changelog.1.4.0.5` | Bundles HuntDumper 0.12.9. The mod update is optional: it only makes carted-out quests on game 1.43 report as failed, and everything else works with 0.12.8. | HuntDumper 0.12.9 を同梱しています。MOD の更新は任意です。ゲーム 1.43 で力尽きて失敗したクエストが失敗として記録されるようになるだけで、それ以外は 0.12.8 でも動作します。 |  |
 | `changelog.1.4.0.title` | Favorites, 1.43 fixes & Peak Performance | お気に入り・1.43対応・フルチャージ |  |
+| `changelog.1.4.1.0` | High Scores now ranks every player in a cleared hunt as their own row, so two hunters using the same weapon both appear instead of only the higher DPS being shown. | ハイスコアが、クリアしたハント内の各プレイヤーをそれぞれ1行としてランキングするようになりました。同じ武器を使う2人でも、DPSが高い1人だけでなく両方が表示されます。 |  |
+| `changelog.1.4.1.1` | Weapon filters keep every player using that weapon, and hunter scope keeps the full party breakdown on each row. Headings now refer to player scores. | 武器フィルターではその武器を使う全プレイヤーが残り、ハンター範囲を絞っても各行のパーティ内訳は全員表示されます。見出しもプレイヤースコアの表記になりました。 |  |
+| `changelog.1.4.1.title` | High Scores per player | ハイスコアをプレイヤーごとに |  |
 | `settings.checkUpdates` | Check for updates | アップデートを確認 |  |
 | `settings.checkUpdatesHint` | Asks GitHub for the latest release so the app can update itself in place. Off = no network requests at all. | GitHub に最新リリースを問い合わせ、アプリをその場で更新できるようにします。オフにするとネットワーク通信は一切行いません。 |  |
 | `settings.data` | Data | データ |  |
