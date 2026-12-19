@@ -13,7 +13,7 @@ kiranico (verification). Quest award names and explanations come from the game's
 quest results screen (native review, 2026-11).
 
 ## App shell, top bar, data-source note, generic buttons
-<sub>locales/*/common.json · 24 strings</sub>
+<sub>locales/*/common.json · 29 strings</sub>
 
 | key | English | 日本語 | source |
 | --- | --- | --- | --- |
@@ -29,6 +29,11 @@ quest results screen (native review, 2026-11).
 | `app.sourceHunterpie` | Source: HunterPie — damage & curves. Quest awards need the REFramework mod. | 取り込み元: HunterPie — ダメージとカーブ。クエスト褒賞には REFramework MOD が必要です。 |  |
 | `app.sourceReframework` | Source: REFramework — awards & HP curves. DPS curves need HunterPie. | 取り込み元: REFramework — 褒賞とHPカーブ。DPSカーブには HunterPie が必要です。 |  |
 | `app.versions` | HunterPie {hunterpie} · game {game} | HunterPie {hunterpie} · ゲーム {game} |  |
+| `favorites.switch.label` | Hunt mode | ハント表示 |  |
+| `favorites.switch.all` | All hunts | すべてのハント |  |
+| `favorites.switch.only` | Favorites | お気に入り |  |
+| `favorites.switch.aria` | Hunt filter: all hunts or favorites only | ハントの絞り込み: すべてのハント / お気に入りのみ |  |
+| `favorites.none` | No favorites yet — switch to All hunts or open the hunt manager to star a hunt. | お気に入りはまだありません。「すべてのハント」に切り替えるか、ハント管理で★を付けてください。 |  |
 | `common.all` | All | すべて |  |
 | `common.none` | None | なし |  |
 | `common.close` | Close | 閉じる |  |
@@ -64,7 +69,7 @@ quest results screen (native review, 2026-11).
 | `tab.leaderboard` | Leaderboard | ランキング |  |
 | `tab.leaderboard.blurb` | Best players by DPS over cleared hunts — filterable by monster, stars, weapon and min hunts. | クリア済みハントのDPSでハンターをランキング。モンスター・難易度・武器・最低ハント数で絞り込み。 |  |
 | `tab.highscores` | High Scores | ハイスコア |  |
-| `tab.highscores.blurb` | One row per cleared hunt, ranked by top DPS or fastest clear. Scoped to the hunters bar above; filterable by monster, weapon and stars. | クリアしたハントを1行ずつ、最高DPSまたは最速クリアで並べます。上のハンター選択が対象。モンスター・武器・難易度で絞り込み。 |  |
+| `tab.highscores.blurb` | One row per player in every cleared hunt, ranked by individual DPS or fastest clear. Scoped to the hunters bar above; filterable by monster, weapon and stars. | クリアしたハントのプレイヤーを1行ずつ、個人DPSまたは最速クリアで並べます。上のハンター選択が対象。モンスター・武器・難易度で絞り込み。 |  |
 | `tab.compare` | Compare | 比較 |  |
 | `tab.compare.blurb` | Your scoped hunters vs the whole party, hunt by hunt. Star yourself in the hunters bar above. | 選択中のハンターとパーティ全体をハントごとに比較します。上のハンターバーで自分に★を付けてください。 |  |
 | `tab.activity` | Activity | アクティビティ |  |
@@ -109,7 +114,7 @@ quest results screen (native review, 2026-11).
 | `scope.search.noMatches` | no matches | 一致なし |  |
 
 ## Settings dialog, update pill, mod pill, What's new
-<sub>locales/*/settings.json · 93 strings</sub>
+<sub>locales/*/settings.json · 100 strings</sub>
 
 | key | English | 日本語 | source |
 | --- | --- | --- | --- |
@@ -139,6 +144,13 @@ quest results screen (native review, 2026-11).
 | `changelog.1.3.2.2` | Damage curves now start the monster HP line at the quest start and keep the mod's 1 Hz curve; fake resets from multi-monster pointer switches are ignored (sleep heals up to 5% are allowed). | ダメージカーブのモンスターHPがクエスト開始から表示され、MODの1Hzの曲線を使うようになりました。複数モンスターの参照切り替えによるリセットは無視し、5%までの睡眠回復は許可します。 |  |
 | `changelog.1.3.2.3` | The Omega Planetes quest no longer creates a ghost Jin Dahaad hunt; Nerscylla stays, since it is a real fight. Existing databases are cleaned automatically. | オメガ・プラネテスのクエストにあった存在しないジン・ダハドのハントを削除しました。ネルスキュラは実際に戦っているため残します。既存のデータベースは自動で整理されます。 |  |
 | `changelog.1.3.2.title` | Awards, Growth and HP curves | 褒賞・成長・HP曲線 |  |
+| `changelog.1.4.0.0` | Favorites: star hunts from the Hunts tab or the header Hunts manager, then flip the Favorites switch to filter every tab to starred hunts. Stars are global per hunt and the manager stays unfiltered. | お気に入り: ハントタブまたはヘッダーのハント管理から星を付け、お気に入りスイッチをオンにするとすべてのタブが星付きハントだけに絞り込まれます。星はハントごとに全体で共有され、ハント管理は絞り込まれません。 |  |
+| `changelog.1.4.0.1` | Game 1.43 failed hunts are kept and counted, and importing no longer errors when the HunterPie companion started before the REFramework mod. Re-importing the affected hunts fills in their mod data. | ゲーム 1.43 の失敗ハントが保存・集計されるようになり、HunterPie コンパニオンが REFramework MOD より先に起動していてもインポートがエラーにならなくなりました。該当ハントを再インポートすると MOD のデータが補完されます。 |  |
+| `changelog.1.4.0.2` | Include failed hunts is now on by default, so a fresh install counts carted-out quests without toggling it. | 「失敗したハントを含める」が初期状態でオンになり、新規インストールでも切り替えなしで失敗クエストが集計されます。 |  |
+| `changelog.1.4.0.3` | Starring a hunt or switching Favorites no longer resets the Hunts table page while you browse. | ハントに星を付けたりお気に入りを切り替えたりしても、ハント一覧のページがリセットされなくなりました。 |  |
+| `changelog.1.4.0.4` | Buffs now has a derived Peak Performance toggle next to Agitator: it shows the local player's full-HP uptime as a table row and timeline lane. Active derived toggles are highlighted. | バフタブに挑戦者の隣の派生トグルとしてフルチャージを追加しました。ローカルプレイヤーのHP満タン稼働時間を表の行とタイムラインのレーンで表示します。有効な派生トグルは強調表示されます。 |  |
+| `changelog.1.4.0.5` | Bundles HuntDumper 0.12.9. The mod update is optional: it only makes carted-out quests on game 1.43 report as failed, and everything else works with 0.12.8. | HuntDumper 0.12.9 を同梱しています。MOD の更新は任意です。ゲーム 1.43 で力尽きて失敗したクエストが失敗として記録されるようになるだけで、それ以外は 0.12.8 でも動作します。 |  |
+| `changelog.1.4.0.title` | Favorites, 1.43 fixes & Peak Performance | お気に入り・1.43対応・フルチャージ |  |
 | `settings.checkUpdates` | Check for updates | アップデートを確認 |  |
 | `settings.checkUpdatesHint` | Asks GitHub for the latest release so the app can update itself in place. Off = no network requests at all. | GitHub に最新リリースを問い合わせ、アプリをその場で更新できるようにします。オフにするとネットワーク通信は一切行いません。 |  |
 | `settings.data` | Data | データ |  |
@@ -441,10 +453,11 @@ quest results screen (native review, 2026-11).
 | `curves.empty.import` | Import one with | 次のコマンドでインポート: |  |
 
 ## Hunts tab
-<sub>locales/*/views.hunts.json · 36 strings</sub>
+<sub>locales/*/views.hunts.json · 44 strings</sub>
 
 | key | English | 日本語 | source |
 | --- | --- | --- | --- |
+| `hunts.col.favorite` | Favorite | お気に入り |  |
 | `hunts.col.id` | Hunt | ハント |  |
 | `hunts.col.date` | Date | 日付 |  |
 | `hunts.col.quest` | Quest | クエスト |  |
@@ -458,6 +471,7 @@ quest results screen (native review, 2026-11).
 | `hunts.ofHunt` | of hunt | ハント内 |  |
 | `hunts.npc` | (NPC) | （NPC） |  |
 | `hunts.title` | Hunts ({count}) — every run, latest first. Click a row for party stats and the damage curve. | ハント（{count}）— すべてのハントを新しい順に。行をクリックするとパーティ統計とダメージカーブを表示。 |  |
+| `hunts.title.favorites` | Favorite hunts ({count}) — starred runs only. Click a row for party stats and the damage curve. | お気に入りハント（{count}）— ★を付けたハントのみ。行をクリックするとパーティ統計とダメージカーブを表示。 |  |
 | `hunts.search.label` | Search | 検索 |  |
 | `hunts.search.placeholder` | Hunt #, hunter, monster, date… | ハント#・ハンター・モンスター・日付… |  |
 | `hunts.search.aria` | Search hunts | ハントを検索 |  |
@@ -481,6 +495,12 @@ quest results screen (native review, 2026-11).
 | `hunts.damageShare` | Damage share | ダメージシェア |  |
 | `hunts.empty.what` | hunts | ハント |  |
 | `hunts.empty.import` | Import hunts with the button above — they land here. | 上のボタンでハントをインポートすると、ここに表示されます。 |  |
+| `hunts.empty.favorites.what` | favorite hunts | お気に入りハント |  |
+| `hunts.empty.favorites.hint` | Switch to All hunts or open the hunt manager, then press ★ to star a hunt. | 「すべてのハント」に切り替えるか、ハント管理を開いて★を付けてください。 |  |
+| `hunts.empty.favorites.scope` | No favorite hunts for the selected hunters or filters. Star hunts in All hunts, or broaden the scope and filters. | 選択中のハンターやフィルターにお気に入りハントがありません。「すべてのハント」で★を付けるか、範囲やフィルターを広げてください。 |  |
+| `hunts.favorite.add` | Add hunt #{id} to favorites | ハント #{id} をお気に入りに追加 |  |
+| `hunts.favorite.remove` | Remove hunt #{id} from favorites | ハント #{id} をお気に入りから削除 |  |
+| `hunts.favorite.error` | Could not update favorite for hunt #{id} | ハント #{id} のお気に入りを更新できませんでした |  |
 
 ## Survival tab
 <sub>locales/*/views.survival.json · 35 strings</sub>
@@ -557,9 +577,9 @@ quest results screen (native review, 2026-11).
 | `highscores.sort.dps` | Highest DPS | DPSが高い順 |  |
 | `highscores.empty.scope` | Try a different filter combination or a hunt they joined. | 別のフィルタ条件か、そのハンターが参加したハントを試してください。 |  |
 | `highscores.empty.none` | Try a different filter combination or import more hunts. | 別のフィルタ条件を試すか、ハントを追加でインポートしてください。 |  |
-| `highscores.empty.what` | cleared hunts match these filters | 条件に一致するクリア済みハント |  |
-| `highscores.heading.dps` | Top {count} hunts by DPS{scoped} ({rows}) | DPS上位 {count} ハント{scoped}（全 {rows} 件） |  |
-| `highscores.heading.time` | Top {count} hunts by clear time{scoped} ({rows}) | クリアタイム上位 {count} ハント{scoped}（全 {rows} 件） |  |
+| `highscores.empty.what` | player scores match these filters | 条件に一致するプレイヤースコア |  |
+| `highscores.heading.dps` | Top {count} scores by DPS{scoped} ({rows}) | DPS上位 {count} スコア{scoped}（全 {rows} 件） |  |
+| `highscores.heading.time` | Top {count} scores by clear time{scoped} ({rows}) | クリアタイム上位 {count} スコア{scoped}（全 {rows} 件） |  |
 | `highscores.scoped` |  — scoped hunters | ・スコープ内 |  |
 
 ## Compare tab
@@ -611,7 +631,7 @@ quest results screen (native review, 2026-11).
 | `synergy.title` | Teammate pairings ({count}) — click a header to sort | 同行ハンターのペア ({count}) — 見出しをクリックで並べ替え |  |
 
 ## Buffs tab
-<sub>locales/*/views.buffs.json · 69 strings</sub>
+<sub>locales/*/views.buffs.json · 74 strings</sub>
 
 | key | English | 日本語 | source |
 | --- | --- | --- | --- |
@@ -633,6 +653,8 @@ quest results screen (native review, 2026-11).
 | `buffs.agitator.group` | Derived buffs | 派生バフ |  |
 | `buffs.agitator.name` | Agitator | 挑戦者 |  |
 | `buffs.agitator.title` | Show Agitator uptime, derived from the monster's enrage windows | モンスターの怒り状態から算出した挑戦者の稼働時間を表示 |  |
+| `buffs.peak.name` | Peak Performance | フルチャージ |  |
+| `buffs.peak.title` | Show Peak Performance uptime, derived from the local player's full-HP HP samples | ローカルプレイヤーのHP満タン時間から算出したフルチャージの稼働時間を表示 |  |
 | `buffs.view.group` | Buffs view | バフ表示 |  |
 | `buffs.view.table` | Table | 表 |  |
 | `buffs.view.timeline` | Timeline | タイムライン |  |
@@ -647,6 +669,7 @@ quest results screen (native review, 2026-11).
 | `buffs.heading.cleared` | #{id} {monster} · cleared in {time} | #{id} {monster} · {time} クリア |  |
 | `buffs.noEnrage.before` | No enrage windows recorded for this hunt, so Agitator cannot be derived. Enrage is recorded by the  | このハントには怒り状態の記録がないため、挑戦者の稼働時間を算出できません。怒り状態は |  |
 | `buffs.noEnrage.after` | . | が記録します。 |  |
+| `buffs.noPeak` | No local-player full-HP windows recorded for this hunt, so Peak Performance cannot be derived. HP samples require HuntDumper 0.11+. | このハントにはローカルプレイヤーのHP満タン区間が記録されていないため、フルチャージを算出できません。HPの記録には HuntDumper 0.11 以降が必要です。 |  |
 | `buffs.empty.category` | No {category} data in this hunt. | {category}のデータはこのハントにありません。 |  |
 | `buffs.empty.localPlayer` | Buff data is only recorded for the local player. Clear the hunter filter (or select the player who hosted the quest). | バフデータはローカルプレイヤー分のみ記録されます。ハンターフィルタを解除するか、クエストをホストしたプレイヤーを選択してください。 |  |
 | `buffs.empty.noBuffs` | The companion recorded no buffs for this hunt. | このハントではコンパニオンがバフを記録していません。 |  |
@@ -655,8 +678,10 @@ quest results screen (native review, 2026-11).
 | `buffs.empty.none.after` |  (its own shortcut) before a quest. | （専用ショートカット）を起動してください。 |  |
 | `buffs.note.table` | Recorded by the HunterPie Analytics companion for the local player. Uptime ends at the party's last hit, not at the results screen. | バフは HunterPie Analytics コンパニオンがローカルプレイヤー分のみ記録します。稼働時間はリザルト画面ではなく、パーティ最後の一撃までです。 |  |
 | `buffs.note.tableAgitator` |  Agitator is derived from this hunt's monster enrage windows, not from your build. | 挑戦者はビルドではなく、このハントのモンスターの怒り状態から算出しています。 |  |
+| `buffs.note.tablePeak` |  Peak Performance is derived from the local player's full-HP HP samples, not from the companion. | フルチャージはコンパニオンではなく、ローカルプレイヤーのHP満タンのサンプルから算出しています。 |  |
 | `buffs.note.timeline` | Shaded = active. Hover a block for exact times. Open-ended blocks ran to quest end, and the window ends at the party's last hit rather than at the results screen. | 塗りつぶし = 有効。ブロックにカーソルを合わせると正確な時刻を表示します。終端のないブロックはクエスト終了まで続き、計測はリザルト画面ではなくパーティ最後の一撃で終わります。 |  |
 | `buffs.note.timelineAgitator` |  The Agitator lane is derived from the monster's enrage windows. | 挑戦者のレーンはモンスターの怒り状態から算出しています。 |  |
+| `buffs.note.timelinePeak` |  The Peak Performance lane is derived from the local player's full-HP HP samples. | フルチャージのレーンはローカルプレイヤーのHP満タンのサンプルから算出しています。 |  |
 | `buffs.monster.modOnly.before` | Monster statuses are recorded by the  | モンスターの状態異常は |  |
 | `buffs.monster.modOnly.after` | . This hunt was captured by the REFramework mod only, which does not track monster statuses. | が記録します。このハントは REFramework MOD のみで取り込まれており、モンスターの状態異常は記録されていません。 |  |
 | `buffs.monster.none` | No monster status windows recorded for this hunt. The companion records enrage and ailment activations; older dumps may predate this. | このハントにはモンスターの状態異常の記録がありません。コンパニオンは怒りと状態異常の発動を記録しますが、古いダンプには含まれない場合があります。 |  |

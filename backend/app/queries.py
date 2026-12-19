@@ -1482,22 +1482,21 @@ def high_scores(session: Session, player_ids: list[int] | None = None,
                 weapon_name: str | None = None,
                 include_failed: bool = False,
                 favorites: bool = False) -> dict:
-    """Cleared-hunt leaderboard: one row per hunt, ranked.
+    """Player score leaderboard: one row per non-supporter per hunt, ranked.
 
-    ``player_ids`` (global hunter scope) narrows to hunts including ANY of
-    those hunters; the featured DPS is the best among the scoped members
-    present (or the party top DPS when no scope). ``weapon_id`` narrows the
-    pool to members using that weapon first, so the featured row is the best
-    weapon-user in the hunt (scoped or not). ``variant_id`` (with exactly one scoped hunter)
-    narrows to hunts where that hunter used the weapon variant.
-    ``sort_by`` is ``"dps"`` (highest featured DPS first) or ``"time"``
-    (fastest clear first). ``limit`` keeps only the top N rows (client
-    Top-N filter). Ignored hunts are excluded unless ``include_ignored``.
+    ``player_ids`` (global hunter scope) keeps only rows for those hunters.
+    ``weapon_id`` / ``weapon_name`` keep only rows where that player used the
+    weapon; party lists still describe the full hunt. ``variant_id`` (with
+    exactly one scoped hunter) narrows to hunts where that hunter used the
+    weapon variant. ``sort_by`` is ``"dps"`` (highest individual DPS first)
+    or ``"time"`` (fastest clear first, then DPS). ``limit`` keeps only the
+    top N rows (client Top-N filter). Ignored hunts are excluded unless
+    ``include_ignored``.
     """
     sort_by = "time" if sort_by == "time" else "dps"
     stmt = (
         select(Hunt, HuntPlayer, Player.display_name, Weapon.name, Weapon.id,
-               Monster.name, Monster.id)
+               Monster.name, Monster.id, HuntPlayer.weapon_name)
         .join(HuntPlayer, HuntPlayer.hunt_id == Hunt.id)
         .join(Player, Player.id == HuntPlayer.player_id)
         .outerjoin(Weapon, Weapon.id == HuntPlayer.weapon_id)
@@ -1512,18 +1511,16 @@ def high_scores(session: Session, player_ids: list[int] | None = None,
         stmt = stmt.where(Hunt.monster_id == monster_id)
     if stars is not None:
         stmt = stmt.where(Hunt.quest_stars == stars)
-    if weapon_name is not None:
-        stmt = stmt.where(HuntPlayer.weapon_name == weapon_name)
     stmt = filters.party(stmt, party)
 
     labels = identity_label_map(session)
     stmt_rows = list(session.execute(stmt))
-    hunts_by_id = {h.id: h for h, _hp, _n, _w, _wid, _m, _mid in stmt_rows}
+    hunts_by_id = {h.id: h for h, _hp, _n, _w, _wid, _m, _mid, _wn in stmt_rows}
     eng = _batch_engagement_s(
         session, hunts_by_id,
-        [(h.id, hp.player_id) for h, hp, _n, _w, _wid, _m, _mid in stmt_rows])
+        [(h.id, hp.player_id) for h, hp, _n, _w, _wid, _m, _mid, _wn in stmt_rows])
     by_hunt: dict[int, dict] = {}
-    for hunt, hp, pname, wname, wid, mname, mid in stmt_rows:
+    for hunt, hp, pname, wname, wid, mname, mid, wname_exact in stmt_rows:
         e = eng.get((hunt.id, hp.player_id))
         h = by_hunt.setdefault(hunt.id, {"hunt": hunt, "monster": mname,
                                          "monster_id": mid,
@@ -1533,54 +1530,63 @@ def high_scores(session: Session, player_ids: list[int] | None = None,
             "player": pname,
             "weapon": wname or "Unknown",
             "weapon_id": wid,
+            "weapon_name": wname_exact,
             "variant": gear_variant_label(
                 labels, wname, hp.gear_raw, hp.gear_element, hp.gear_affinity),
             "dps": ((hp.total_damage or 0.0) / e) if e else 0.0,
         })
 
     variant_hunts = resolve_variant_filter(session, player_ids, variant_id)
+    scope = set(player_ids) if player_ids else None
     scores: list[dict] = []
     for h in by_hunt.values():
         if variant_hunts is not None and h["hunt"].id not in variant_hunts:
             continue
         members = h["members"]
-        if player_ids and not any(m["player_id"] in player_ids for m in members):
-            continue
-        pool = ([m for m in members if m["player_id"] in player_ids]
-                if player_ids else members)
+        pool = members
+        if scope is not None:
+            pool = [m for m in pool if m["player_id"] in scope]
         if weapon_id is not None:
             pool = [m for m in pool if m["weapon_id"] == weapon_id]
+        if weapon_name is not None:
+            pool = [m for m in pool if m["weapon_name"] == weapon_name]
         if not pool:
             continue
-        featured = max(pool, key=lambda m: (m["dps"], m["player"]))
         clear_s = hunt_duration_s(h["hunt"])
-        rest = sorted((m for m in members if m["player"] != featured["player"]),
-                      key=lambda m: (-m["dps"], m["player"]))
-        scores.append({
-            "hunt_id": h["hunt"].id,
-            "date": h["hunt"].started_at.date().isoformat(),
-            "monster": h["monster"],
-            "monster_id": h["monster_id"],
-            "stars": h["hunt"].quest_stars,
-            "clear_s": clear_s,
-            "player": featured["player"],
-            "weapon": featured["weapon"],
-            "weapon_id": featured["weapon_id"],
-            "variant": featured["variant"],
-            "dps": featured["dps"],
-            "ignored": bool(h["hunt"].ignored),
-            "party": [{"player": m["player"], "weapon": m["weapon"],
-                       "weapon_id": m["weapon_id"],
-                       "variant": m["variant"],
-                       "dps": m["dps"]} for m in rest],
-        })
+        for member in pool:
+            rest = sorted(
+                (m for m in members if m["player_id"] != member["player_id"]),
+                key=lambda m: (-m["dps"], m["player"], m["player_id"]))
+            scores.append({
+                "hunt_id": h["hunt"].id,
+                "date": h["hunt"].started_at.date().isoformat(),
+                "monster": h["monster"],
+                "monster_id": h["monster_id"],
+                "stars": h["hunt"].quest_stars,
+                "clear_s": clear_s,
+                "player_id": member["player_id"],
+                "player": member["player"],
+                "weapon": member["weapon"],
+                "weapon_id": member["weapon_id"],
+                "variant": member["variant"],
+                "dps": member["dps"],
+                "ignored": bool(h["hunt"].ignored),
+                "party": [{"player_id": m["player_id"],
+                           "player": m["player"],
+                           "weapon": m["weapon"],
+                           "weapon_id": m["weapon_id"],
+                           "variant": m["variant"],
+                           "dps": m["dps"]} for m in rest],
+            })
     if sort_by == "dps":
-        scores.sort(key=lambda s: (-s["dps"], s["hunt_id"]))
+        scores.sort(key=lambda s: (-s["dps"], s["hunt_id"],
+                                   s["player"], s["player_id"]))
     else:
         scores.sort(key=lambda s: (s["clear_s"] is None,
                                    s["clear_s"] if s["clear_s"] is not None
                                    else float("inf"),
-                                   s["hunt_id"]))
+                                   -s["dps"], s["hunt_id"],
+                                   s["player"], s["player_id"]))
     if limit is not None and limit > 0:
         scores = scores[:limit]
     for rank, s in enumerate(scores, 1):

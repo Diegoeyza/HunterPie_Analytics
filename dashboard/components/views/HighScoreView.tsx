@@ -12,6 +12,7 @@ import { useT, type TFn } from "@/lib/i18n";
 import { monsterName, weaponTypeName } from "@/lib/names";
 
 interface PartyMember {
+  player_id: number;
   player: string;
   weapon: string;
   variant: string | null;
@@ -26,6 +27,7 @@ interface HighScore {
   monster_id?: number | null;
   stars: number | null;
   clear_s: number | null;
+  player_id: number;
   player: string;
   weapon: string;
   variant: string | null;
@@ -85,7 +87,7 @@ const columnsFor = (t: TFn): ColumnDef<HighScore>[] => [
     enableSorting: false,
     cell: ({ row }) => (
       row.original.party.length === 0 ? t("highscores.solo") : row.original.party.map((m) => (
-        <span key={m.player} className="party">
+        <span key={m.player_id} className="party">
           {m.player} ({weaponTypeName(m.weapon)}{m.variant ? ` · ${m.variant}` : ""}) {fmtDps(m.dps)}
         </span>
       ))
@@ -183,7 +185,7 @@ export default function HighScoreView({ scope, variantId, weaponName, clearScope
       <DataTable
         data={rows}
         columns={columnsFor(t)}
-        getRowId={(r) => `${r.hunt_id}-${r.player}`}
+        getRowId={(r) => `${r.hunt_id}-${r.player_id}`}
       />
     </div>
   );

@@ -13,8 +13,8 @@
   "highscores.sort.dps": "Highest DPS",
   "highscores.empty.scope": "Try a different filter combination or a hunt they joined.",
   "highscores.empty.none": "Try a different filter combination or import more hunts.",
-  "highscores.empty.what": "cleared hunts match these filters",
-  "highscores.heading.dps": "Top {count} hunts by DPS{scoped} ({rows})",
-  "highscores.heading.time": "Top {count} hunts by clear time{scoped} ({rows})",
+  "highscores.empty.what": "player scores match these filters",
+  "highscores.heading.dps": "Top {count} scores by DPS{scoped} ({rows})",
+  "highscores.heading.time": "Top {count} scores by clear time{scoped} ({rows})",
   "highscores.scoped": " — scoped hunters"
 }

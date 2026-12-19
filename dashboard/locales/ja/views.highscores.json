@@ -13,8 +13,8 @@
   "highscores.sort.dps": "DPSが高い順",
   "highscores.empty.scope": "別のフィルタ条件か、そのハンターが参加したハントを試してください。",
   "highscores.empty.none": "別のフィルタ条件を試すか、ハントを追加でインポートしてください。",
-  "highscores.empty.what": "条件に一致するクリア済みハント",
-  "highscores.heading.dps": "DPS上位 {count} ハント{scoped}（全 {rows} 件）",
-  "highscores.heading.time": "クリアタイム上位 {count} ハント{scoped}（全 {rows} 件）",
+  "highscores.empty.what": "条件に一致するプレイヤースコア",
+  "highscores.heading.dps": "DPS上位 {count} スコア{scoped}（全 {rows} 件）",
+  "highscores.heading.time": "クリアタイム上位 {count} スコア{scoped}（全 {rows} 件）",
   "highscores.scoped": "・スコープ内"
 }

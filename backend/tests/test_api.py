@@ -436,10 +436,12 @@ def test_sos_join_dps_uses_own_window():
         "events": [],
     })
     scores = client.get("/api/high-scores").json()["scores"]
-    assert len(scores) == 1
+    assert len(scores) == 2
     # Isi 23385 / (152 - 33) = 196.5 — old code gave 23385 / (67 - 7) = 389.8
     assert abs(scores[0]["dps"] - 196.5) < 0.1
     assert scores[0]["player"] == "Isi"
+    assert scores[1]["player"] == "Host"
+    assert abs(scores[1]["dps"] - 12909.0 / (152 - 7)) < 0.1
 
 
 def cleanup_test_dbs():
@@ -791,43 +793,52 @@ def test_quest_detail_returns_instances_with_hunters():
 def test_high_scores():
     client, _ = make_client(seed_two_hunts)
     # hunt 1 = solo Isi (5.6 dps), hunt 2 = Isi (8.3) + Pal (2.1)
-    # one row per hunt, default sort = dps: hunt 2, hunt 1
+    # one row per player per hunt, default sort = individual dps
     scores = client.get("/api/high-scores").json()["scores"]
-    assert [s["hunt_id"] for s in scores] == [2, 1]
-    assert [s["rank"] for s in scores] == [1, 2]
+    assert [(s["hunt_id"], s["player"]) for s in scores] == [
+        (2, "Isi"), (1, "Isi"), (2, "Pal")]
+    assert [s["rank"] for s in scores] == [1, 2, 3]
     top = scores[0]
     assert top["monster"] == "Xu Wu" and top["monster_id"] == 31
     assert top["player"] == "Isi"
     assert top["weapon"] == "HuntingHorn" and top["dps"] > 0
     assert top["weapon_id"] == 6
+    assert isinstance(top["player_id"], int)
     assert [m["player"] for m in top["party"]] == ["Pal"]
     assert top["party"][0]["weapon_id"] == 1
+    assert isinstance(top["party"][0]["player_id"], int)
     solo = scores[1]
     assert solo["party"] == []
+    pal = scores[2]
+    assert pal["player"] == "Pal" and pal["weapon_id"] == 1
+    assert pal["player_id"] != top["player_id"]
+    assert [m["player"] for m in pal["party"]] == ["Isi"]
 
     # top-N limit
     assert len(client.get("/api/high-scores",
                           params={"limit": 1}).json()["scores"]) == 1
 
-    # sort by fastest clear: hunt 1 (180s) before hunt 2 (240s)
+    # sort by fastest clear: hunt 1 (180s) before hunt 2 (240s), then DPS
     by_time = client.get("/api/high-scores",
                          params={"sort_by": "time"}).json()["scores"]
-    assert [s["hunt_id"] for s in by_time] == [1, 2]
+    assert [(s["hunt_id"], s["player"]) for s in by_time] == [
+        (1, "Isi"), (2, "Isi"), (2, "Pal")]
 
     assert client.get("/api/high-scores",
                       params={"monster_id": 999}).json()["scores"] == []
 
-    # global hunter scope: hunts including Pal, featured = Pal's own DPS
+    # global hunter scope keeps only the scoped player's rows
     pal_id = next(p["id"] for p in
                   client.get("/api/filter-options").json()["players"]
                   if p["name"] == "Pal")
     scoped = client.get("/api/high-scores",
                         params={"player_ids": str(pal_id)}).json()["scores"]
     assert len(scoped) == 1 and scoped[0]["player"] == "Pal"
+    assert scoped[0]["player_id"] == pal_id
     assert [m["player"] for m in scoped[0]["party"]] == ["Isi"]
 
-    # weapon filter narrows the pool to weapon users, then features the best
-    # of them: GreatSword (id 1) is Pal's — hunt 2 lists Pal even unscoped
+    # weapon filter keeps player rows using that weapon: GreatSword (id 1)
+    # is Pal's — hunt 2 lists Pal even unscoped
     unscoped_gs = client.get("/api/high-scores",
                              params={"weapon_id": 1}).json()["scores"]
     assert len(unscoped_gs) == 1 and unscoped_gs[0]["player"] == "Pal"
@@ -835,6 +846,62 @@ def test_high_scores():
                            params={"weapon_id": 1,
                                    "player_ids": str(pal_id)}).json()["scores"]
     assert len(scoped_gs) == 1 and scoped_gs[0]["player"] == "Pal"
+
+
+def test_high_scores_same_weapon_players_both_rank():
+    """Two same-weapon players in one hunt get separate ranked rows; weapon
+    and hunter filters keep the full party breakdown."""
+    from app.ingest import upsert_hunt
+    from app.models import Monster, Weapon
+
+    client, s = make_client()
+    s.add_all([Monster(id=31, name="Xu Wu"),
+               Weapon(id=3, name="DualBlades", weapon_type="DualBlades"),
+               Weapon(id=1, name="GreatSword", weapon_type="GreatSword")])
+    s.flush()
+    members = [("Salander", 3, 12000.0), ("Attachment", 3, 7000.0),
+               ("Isi", 1, 5000.0)]
+    start = datetime(2026, 9, 7, 3, 0)
+    upsert_hunt(s, {
+        "quest_id_external": "q-same-weapon",
+        "dedup_hash": "h-same-weapon",
+        "monster_id": 31, "_monster_name": "Xu Wu",
+        "started_at": start, "ended_at": start + timedelta(seconds=100),
+        "quest_time_seconds": 100.0, "cart_count": 0, "cleared": True,
+        "hunterpie_version": "t", "game_version": "g",
+        "players": [{"display_name": n, "weapon_id": w,
+                     "total_damage": dmg, "peak_dps": 50.0,
+                     "is_supporter": False} for n, w, dmg in members],
+        "snapshots": [{"display_name": n, "ts_offset_seconds": 10.0,
+                       "cumulative_damage": dmg / 2, "instant_dps": 40.0}
+                      for n, _w, dmg in members],
+        "events": [],
+    })
+    rows = client.get("/api/high-scores").json()["scores"]
+    assert [(r["player"], r["weapon"], round(r["dps"], 1)) for r in rows] == [
+        ("Salander", "DualBlades", 120.0),
+        ("Attachment", "DualBlades", 70.0),
+        ("Isi", "GreatSword", 50.0),
+    ]
+    sal, att, _isi = rows
+    assert [m["player"] for m in sal["party"]] == ["Attachment", "Isi"]
+    assert [m["player"] for m in att["party"]] == ["Salander", "Isi"]
+
+    # Weapon filter keeps both Dual Blades rows with the full party.
+    db = client.get("/api/high-scores", params={"weapon_id": 3}).json()["scores"]
+    assert [r["player"] for r in db] == ["Salander", "Attachment"]
+    assert [m["player"] for m in db[0]["party"]] == ["Attachment", "Isi"]
+    assert [m["player"] for m in db[1]["party"]] == ["Salander", "Isi"]
+
+    # Scoping to one player keeps only their row, with full party intact.
+    ids = {p["name"]: p["id"] for p in
+           client.get("/api/filter-options").json()["players"]}
+    scoped = client.get(
+        "/api/high-scores",
+        params={"player_ids": str(ids["Attachment"])}).json()["scores"]
+    assert [r["player"] for r in scoped] == ["Attachment"]
+    assert scoped[0]["player_id"] == ids["Attachment"]
+    assert [m["player"] for m in scoped[0]["party"]] == ["Salander", "Isi"]
 
 
 def test_leaderboard():
@@ -1390,7 +1457,7 @@ def test_delete_hunt_hides_everywhere_and_restores():
         "id": 2, "deleted": False}
     assert client.get("/api/health").json()["hunts"] == 2
     assert [s["hunt_id"] for s in client.get(
-        "/api/high-scores").json()["scores"]] == [2, 1]
+        "/api/high-scores").json()["scores"]] == [2, 1, 2]
 
 
 def test_ignore_hunt_hides_everywhere_and_restores():
@@ -1417,14 +1484,14 @@ def test_ignore_hunt_hides_everywhere_and_restores():
     shown = client.get("/api/high-scores",
                        params={"include_ignored": 1}).json()["scores"]
     assert {s["hunt_id"] for s in shown} == {1, 2}
-    assert [s["ignored"] for s in shown if s["hunt_id"] == 2] == [True]
+    assert [s["ignored"] for s in shown if s["hunt_id"] == 2] == [True, True]
 
     # restore
     assert client.patch("/api/hunts/2/ignore",
                         json={"ignored": False}).json()["ignored"] is False
     assert client.get("/api/health").json()["hunts"] == 2
     assert [s["hunt_id"] for s in client.get(
-        "/api/high-scores").json()["scores"]] == [2, 1]
+        "/api/high-scores").json()["scores"]] == [2, 1, 2]
 
 
 
@@ -1446,7 +1513,7 @@ def test_party_size_filter():
     assert [L["player"] for L in leads] == ["Isi"]
     scores = client.get(
         "/api/high-scores", params={"players": 2}).json()["scores"]
-    assert [s["hunt_id"] for s in scores] == [2]
+    assert [s["hunt_id"] for s in scores] == [2, 2]
 
 
 def test_case_variants_stay_separate():
@@ -1810,7 +1877,7 @@ def test_favorites_filter_every_metric():
     # /high-scores and /leaderboard.
     scores = client.get("/api/high-scores",
                         params={"favorites": 1}).json()["scores"]
-    assert [s["hunt_id"] for s in scores] == [2]
+    assert [s["hunt_id"] for s in scores] == [2, 2]
     leaders = client.get("/api/leaderboard",
                          params={"favorites": 1}).json()["leaders"]
     assert {L["player"]: L["hunts"] for L in leaders} == {
@@ -1921,7 +1988,7 @@ def test_high_scores_include_ignored_respects_favorites():
     starred = client.get("/api/high-scores",
                          params={"include_ignored": 1,
                                  "favorites": 1}).json()["scores"]
-    assert [s["hunt_id"] for s in starred] == [2]
+    assert [s["hunt_id"] for s in starred] == [2, 2]
 
 
 def test_favorites_survive_delete_restore():

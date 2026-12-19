@@ -16,7 +16,7 @@
   "tab.leaderboard": "Leaderboard",
   "tab.leaderboard.blurb": "Best players by DPS over cleared hunts — filterable by monster, stars, weapon and min hunts.",
   "tab.highscores": "High Scores",
-  "tab.highscores.blurb": "One row per cleared hunt, ranked by top DPS or fastest clear. Scoped to the hunters bar above; filterable by monster, weapon and stars.",
+  "tab.highscores.blurb": "One row per player in every cleared hunt, ranked by individual DPS or fastest clear. Scoped to the hunters bar above; filterable by monster, weapon and stars.",
   "tab.compare": "Compare",
   "tab.compare.blurb": "Your scoped hunters vs the whole party, hunt by hunt. Star yourself in the hunters bar above.",
   "tab.activity": "Activity",

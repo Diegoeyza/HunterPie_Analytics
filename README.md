@@ -114,7 +114,7 @@ Ignore.
 | **Hunts** | Every run, latest first, with search by hunt #, hunter, monster, date or quest — click a row for party damage, DPS and the damage curve. |
 | **Survival** | Per-hunter HP and DPS over time with time-in-danger summary. Requires HuntDumper 0.11+. |
 | **Leaderboard** | Best players by DPS over cleared hunts. |
-| **High Scores** | One row per cleared hunt, ranked by DPS or clear time. |
+| **High Scores** | One row per player per cleared hunt, ranked by individual DPS or clear time — high scores per weapon. |
 | **Compare** | Scoped hunters vs the whole party, hunt by hunt. |
 | **Activity** | Hunts per day, clear rate, total damage. |
 | **Synergy** | Clear time and damage share by teammate pairing. |
