@@ -39,6 +39,13 @@ a mod-only page keeps the Lua mod clean).
 
 HuntDumper records your hunts and a companion dashboard turns them into charts: DPS and clear-time trends, per-party damage curves with the monster's HP overlay, per-hunter survival, weapon breakdowns, hunter ranks, and the 30 quest-end awards (hunter highlights). The dashboard now runs in English or Japanese. Everything runs on your own PC — no account, no cloud.
 
+[b][size=4]New in the dashboard (1.5.0)[/size][/b]
+[list]
+[*][b]Leaderboard boards.[/b] Switch between DPS, 2/3/4-player damage share, and Cart index / total carts from Survival HP. Every board has sortable positions and total detected carts; multi-monster quests count once.
+[*][b]Complete hunt history and batch delete.[/b] The Hunts tab and manager load every hunt, so older hunts no longer need a narrow hunter scope to find. The manager can select multiple hunts and delete them in one confirmed batch, restorable via Show deleted.
+[*][b]Hunt data setting.[/b] Settings → Data chooses All hunts or HunterPie data only, hiding REFramework-only hunts from stats while keeping them in the hunt manager. Default is All hunts.
+[/list]
+
 [b][size=4]New in the dashboard (1.4.1)[/size][/b]
 [list]
 [*][b]High Scores per player.[/b] Every player in a cleared hunt gets their own ranked row, so two hunters using the same weapon both appear. Weapon filters and hunter scope keep the full party breakdown on each row.
@@ -211,7 +218,7 @@ Buffs table at `?lang=ja`); the review-sheet run already produces them under
   not hosted on Nexus — link the GitHub Releases page and `SHA256SUMS.txt`.
 - **No monetization:** Nexus forbids paywalling; keep everything free.
 - **Versioning:** keep the Nexus file version in sync with the Lua `VERSION` and
-  the GitHub release tag. The 1.4.1 release ships HuntDumper **0.12.9**; upload
+  the GitHub release tag. The 1.5.0 release ships HuntDumper **0.12.9**; upload
   that zip as the main file and update the version on the page.
 - **Keep the pages linked:** add the Nexus URL to the GitHub README and the
   GitHub release URL to the Nexus description.
@@ -222,7 +229,7 @@ Buffs table at `?lang=ja`); the review-sheet run already produces them under
 - [x] Create the MH Wilds mod page; upload the main file.
 - [x] Add REFramework as a requirement.
 - [ ] Upload `HuntDumper-0.12.9.zip`, set the page version to 0.12.9.
-- [ ] Paste the 1.4.1 description; set credits and permissions.
+- [ ] Paste the 1.5.0 description; set credits and permissions.
 - [ ] Add one Japanese-UI gallery screenshot.
 - [x] Link the GitHub Releases page (no installer upload).
 - [x] Add the Nexus link to the GitHub README and vice versa.
