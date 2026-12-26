@@ -14,7 +14,7 @@
   "tab.survival": "Survival",
   "tab.survival.blurb": "Per-hunter HP and DPS over time with time-in-danger summary. Requires HuntDumper 0.11+.",
   "tab.leaderboard": "Leaderboard",
-  "tab.leaderboard.blurb": "Best players by DPS over cleared hunts — filterable by monster, stars, weapon and min hunts.",
+  "tab.leaderboard.blurb": "Best players by DPS, 2/3/4-player damage share, or cart index over cleared hunts — filterable by monster, stars, weapon and min hunts.",
   "tab.highscores": "High Scores",
   "tab.highscores.blurb": "One row per player in every cleared hunt, ranked by individual DPS or fastest clear. Scoped to the hunters bar above; filterable by monster, weapon and stars.",
   "tab.compare": "Compare",

@@ -9,7 +9,7 @@ import json
 import statistics
 from datetime import UTC, datetime
 
-from sqlalchemy import func, or_, select, update
+from sqlalchemy import and_, case, func, or_, select, update
 from sqlalchemy.orm import Session
 
 from . import filters, monster_status
@@ -73,6 +73,7 @@ __all__ = [
     "set_hunt_ignored",
     "set_hunt_favorite",
     "delete_hunt",
+    "delete_hunts",
     "restore_hunt",
     "apply_quest_target_filter",
     "count_unknown_targets",
@@ -150,6 +151,29 @@ def delete_hunt(session: Session, hunt_id: int) -> dict:
     hunt.ignore_reason = "deleted"
     session.commit()
     return {"id": hunt.id, "deleted": True}
+
+
+def delete_hunts(session: Session, hunt_ids: list[int]) -> dict:
+    """Soft-delete multiple live hunts in one transaction.
+
+    Missing or already-deleted ids are reported in ``skipped`` instead of
+    failing the whole batch. The same soft-delete semantics as ``delete_hunt``
+    apply, so each hunt stays restorable from the manager's "Show deleted"
+    view."""
+    now = datetime.now(UTC).replace(tzinfo=None)
+    deleted: list[int] = []
+    skipped: list[int] = []
+    for hunt_id in dict.fromkeys(hunt_ids):
+        hunt = session.get(Hunt, hunt_id)
+        if hunt is None or hunt.deleted_at is not None:
+            skipped.append(hunt_id)
+            continue
+        hunt.deleted_at = now
+        hunt.ignored = True
+        hunt.ignore_reason = "deleted"
+        deleted.append(hunt_id)
+    session.commit()
+    return {"deleted": deleted, "skipped": skipped}
 
 
 def restore_hunt(session: Session, hunt_id: int) -> dict:
@@ -350,7 +374,8 @@ def hunt_list(session: Session, limit: int = 200,
               weapon_name: str | None = None,
               source: str | None = None,
               include_deleted: bool = False,
-              favorites: bool = False) -> dict:
+              favorites: bool = False,
+              offset: int = 0) -> dict:
     stmt = select(Hunt, Monster).join(Monster)
     if not include_ignored:
         stmt = stmt.where(filters.visible())
@@ -370,9 +395,10 @@ def hunt_list(session: Session, limit: int = 200,
     if source is not None:
         stmt = stmt.where(Hunt.source == source)
     stmt = filters.party(stmt, party)
-    rows = session.execute(
-        stmt.order_by(Hunt.started_at.desc()).limit(limit)
-    ).all()
+    stmt = stmt.order_by(Hunt.started_at.desc(), Hunt.id.desc())
+    if offset:
+        stmt = stmt.offset(offset)
+    rows = session.execute(stmt.limit(limit)).all()
     hunt_ids = [h.id for h, _m in rows]
     # Party names + ranks for the Hunters cell tooltip. Supporter rows are
     # excluded so the hover agrees with the count (player_count).
@@ -1594,6 +1620,178 @@ def high_scores(session: Session, player_ids: list[int] | None = None,
     return {"scores": scores}
 
 
+LEADERBOARD_METRICS = ("dps", "share", "carts")
+#: Per-hunt cart cap: the insurance meal allows a fourth faint.
+MAX_CARTS_PER_HUNT = 4
+
+
+def _cart_episodes(session: Session, pairs: set[tuple[int, int]]) -> dict[tuple[int, int], int]:
+    """Zero-HP cart episodes for ``(hunt_id, player_id)`` pairs with HP data.
+
+    A cart is a transition into exact 0% HP (contiguous zero samples are one
+    cart; near-zero 1 HP readings are ignored). Per-hunt counts are capped at
+    ``MAX_CARTS_PER_HUNT``. Pairs without any player-HP samples are omitted.
+    """
+    if not pairs:
+        return {}
+    hunt_ids = {hid for hid, _pid in pairs}
+    player_ids = {pid for _hid, pid in pairs}
+    lag_hp = func.lag(PlayerHealthStep.hp_fraction).over(
+        partition_by=[PlayerHealthStep.hunt_id, PlayerHealthStep.player_id],
+        order_by=[PlayerHealthStep.ts_offset_seconds, PlayerHealthStep.id],
+    ).label("prev_hp")
+    hp_ordered = (
+        select(PlayerHealthStep.hunt_id.label("hunt_id"),
+               PlayerHealthStep.player_id.label("player_id"),
+               PlayerHealthStep.hp_fraction.label("hp"),
+               lag_hp)
+        .where(PlayerHealthStep.hunt_id.in_(hunt_ids),
+               PlayerHealthStep.player_id.in_(player_ids))
+        .subquery()
+    )
+    entered_zero = and_(
+        hp_ordered.c.hp <= 0.0,
+        or_(hp_ordered.c.prev_hp.is_(None), hp_ordered.c.prev_hp > 0.0),
+    )
+    hp_rows = session.execute(
+        select(hp_ordered.c.hunt_id, hp_ordered.c.player_id,
+               func.coalesce(func.sum(case((entered_zero, 1), else_=0)),
+                             0).label("carts"))
+        .group_by(hp_ordered.c.hunt_id, hp_ordered.c.player_id)
+    ).all()
+    episodes: dict[tuple[int, int], int] = {}
+    for hid, pid, raw_carts in hp_rows:
+        if (hid, pid) not in pairs:
+            continue
+        episodes[(hid, pid)] = min(max(int(raw_carts or 0), 0),
+                                   MAX_CARTS_PER_HUNT)
+    return episodes
+
+
+def _quest_cart_episodes(session: Session, rows: list,
+                         only: set[int]) -> list[tuple[int, str, int]]:
+    """One ``(player_id, player, carts)`` per HP-tracked quest instance.
+
+    Multi-monster hunts carry the same quest-wide player-HP series on every
+    sibling row (so the Survival tab can read any target). Counting those
+    siblings separately would multiply carts and tracked-hunt counts. Group
+    by the shared ``started_at`` (the existing sibling key) and player, and
+    read one canonical sibling with HP samples.
+    """
+    if not only:
+        return []
+    instances: dict[tuple[datetime, int], list[tuple[int, str]]] = {}
+    for hunt, hp, name in rows:
+        if hp.player_id not in only:
+            continue
+        instances.setdefault((hunt.started_at, hp.player_id), []).append(
+            (hunt.id, name))
+    pairs = {(hid, pid) for (_started, pid), copies in instances.items()
+             for hid, _name in copies}
+    per_hunt = _cart_episodes(session, pairs)
+    out: list[tuple[int, str, int]] = []
+    for (_started, pid), copies in instances.items():
+        for hid, name in sorted(copies):
+            if (hid, pid) in per_hunt:
+                out.append((pid, name, per_hunt[(hid, pid)]))
+                break
+    return out
+
+
+def _cart_totals_by_player(session: Session, rows: list,
+                           only: set[int]) -> dict[int, int]:
+    """Total detected carts per player over qualifying quest instances.
+
+    Players with no HP samples in those hunts are absent from the result (the
+    caller renders a dash rather than a misleading zero)."""
+    totals: dict[int, int] = {}
+    for pid, _name, carts in _quest_cart_episodes(session, rows, only):
+        totals[pid] = totals.get(pid, 0) + carts
+    return totals
+
+
+def _leaderboard_share(session: Session, rows: list, want: set[int],
+                       min_hunts: int) -> list[dict]:
+    """Average share of the full non-supporter party damage per hunt.
+
+    ``rows`` already carry the hunt/hunter/weapon filters for which *rows*
+    may be emitted, but the denominator is always every non-supporter in
+    each selected hunt (a scope/weapon filter must not inflate shares).
+    """
+    if not rows:
+        return []
+    hunt_ids = {hunt.id for hunt, _hp, _name in rows}
+    party_rows = session.execute(
+        select(HuntPlayer.hunt_id, HuntPlayer.total_damage)
+        .where(HuntPlayer.hunt_id.in_(hunt_ids),
+               HuntPlayer.is_supporter.is_(False))
+    ).all()
+    party_totals: dict[int, float] = {}
+    for hid, dmg in party_rows:
+        party_totals[hid] = party_totals.get(hid, 0.0) + (dmg or 0.0)
+    by_player: dict[int, dict] = {}
+    for hunt, hp, pname in rows:
+        if want and hp.player_id not in want:
+            continue
+        agg = by_player.setdefault(hp.player_id, {
+            "player_id": hp.player_id, "player": pname,
+            "hunts": set(), "shares": []})
+        agg["hunts"].add(hunt.id)
+        total = party_totals.get(hunt.id, 0.0)
+        if total > 0:
+            agg["shares"].append((hp.total_damage or 0.0) / total)
+    leaders = [{
+        "player_id": a["player_id"],
+        "player": a["player"],
+        "hunts": len(a["hunts"]),
+        "avg_share": (sum(a["shares"]) / len(a["shares"])
+                      if a["shares"] else 0.0),
+    } for a in by_player.values() if len(a["hunts"]) >= min_hunts]
+    cart_totals = _cart_totals_by_player(
+        session, rows, {r["player_id"] for r in leaders})
+    for leader in leaders:
+        leader["carts"] = (cart_totals.get(leader["player_id"])
+                           if leader["player_id"] in cart_totals else None)
+    leaders.sort(key=lambda r: (-r["avg_share"], r["player"], r["player_id"]))
+    return leaders
+
+
+def _leaderboard_carts(session: Session, rows: list, want: set[int],
+                       min_hunts: int) -> list[dict]:
+    """Average per-hunt cart rating from Survival player-HP samples.
+
+    A cart is a transition into exact 0% HP (contiguous zero samples are one
+    cart; near-zero 1 HP readings are ignored). Each hunt contributes at
+    most ``MAX_CARTS_PER_HUNT`` (4 with the insurance meal), so the index is
+    ``average(carts / 4)`` over quest instances where that player has HP
+    samples; multi-monster sibling rows count once. Rows without any
+    player-HP samples do not enter the denominator."""
+    if not rows:
+        return []
+    only = {hp.player_id for _hunt, hp, _name in rows
+            if not want or hp.player_id in want}
+    by_player: dict[int, dict] = {}
+    for pid, name, carts in _quest_cart_episodes(session, rows, only):
+        agg = by_player.setdefault(pid, {
+            "player_id": pid, "player": name, "hunts": 0, "carts": 0,
+            "max_carts": 0, "rating": 0.0})
+        agg["hunts"] += 1
+        agg["carts"] += carts
+        agg["max_carts"] = max(agg["max_carts"], carts)
+        agg["rating"] += carts / MAX_CARTS_PER_HUNT
+    leaders = [{
+        "player_id": a["player_id"],
+        "player": a["player"],
+        "hunts": a["hunts"],
+        "carts": a["carts"],
+        "max_carts": a["max_carts"],
+        "cart_index": a["rating"] / a["hunts"],
+    } for a in by_player.values() if a["hunts"] >= min_hunts]
+    leaders.sort(key=lambda r: (-r["cart_index"], -r["carts"],
+                                r["player"], r["player_id"]))
+    return leaders
+
+
 def leaderboard(session: Session, player_ids: list[int] | None = None,
                 monster_id: int | None = None, stars: int | None = None,
                 weapon_id: int | None = None,
@@ -1601,7 +1799,8 @@ def leaderboard(session: Session, player_ids: list[int] | None = None,
                 min_hunts: int = 1, party: int | None = None,
                 weapon_name: str | None = None,
                 include_failed: bool = False,
-                favorites: bool = False) -> dict:
+                favorites: bool = False,
+                metric: str = "dps") -> dict:
     """Best-players ranking: per-hunter aggregates over cleared hunts.
 
     ``player_ids`` (global hunter scope): empty = rank everyone, otherwise
@@ -1610,7 +1809,14 @@ def leaderboard(session: Session, player_ids: list[int] | None = None,
     ``variant_id`` (with exactly one scoped hunter) narrows to hunts where
     that hunter used the weapon variant. ``min_hunts`` gates one-off
     performances (1 = no gate).
+
+    ``metric`` selects the board: ``"dps"`` (avg/best DPS), ``"share"``
+    (average damage share of the full non-supporter party), or ``"carts"``
+    (average per-hunt cart rating from Survival HP samples, 4 carts = 1.0).
+    Party-size damage-share boards use the existing exact-party filter.
     """
+    if metric not in LEADERBOARD_METRICS:
+        raise ValueError(f"invalid leaderboard metric: {metric!r}")
     min_hunts = max(1, int(min_hunts or 1))
     stmt = (
         select(Hunt, HuntPlayer, Player.display_name)
@@ -1633,6 +1839,11 @@ def leaderboard(session: Session, player_ids: list[int] | None = None,
     if variant_hunts is not None:
         stmt = stmt.where(Hunt.id.in_(variant_hunts))
     rows = list(session.execute(stmt))
+    want = set(player_ids or [])
+    if metric == "share":
+        return {"leaders": _leaderboard_share(session, rows, want, min_hunts)}
+    if metric == "carts":
+        return {"leaders": _leaderboard_carts(session, rows, want, min_hunts)}
     hunts_by_id = {h.id: h for h, _hp, _n in rows}
     eng = _batch_engagement_s(
         session, hunts_by_id, [(h.id, hp.player_id) for h, hp, _n in rows])
@@ -1646,7 +1857,6 @@ def leaderboard(session: Session, player_ids: list[int] | None = None,
         dps = ((hp.total_damage or 0.0) / e) if e else 0.0
         agg["dps"].append(dps)
         agg["best"] = max(agg["best"], dps)
-    want = set(player_ids or [])
     leaders = [{
         "player_id": a["player_id"],
         "player": a["player"],
@@ -1655,6 +1865,11 @@ def leaderboard(session: Session, player_ids: list[int] | None = None,
         "best_dps": a["best"],
     } for a in by_player.values()
         if len(a["hunts"]) >= min_hunts and (not want or a["player_id"] in want)]
+    cart_totals = _cart_totals_by_player(
+        session, rows, {r["player_id"] for r in leaders})
+    for leader in leaders:
+        leader["carts"] = (cart_totals.get(leader["player_id"])
+                           if leader["player_id"] in cart_totals else None)
     leaders.sort(key=lambda r: (-r["avg_dps"], r["player"]))
     return {"leaders": leaders}
 

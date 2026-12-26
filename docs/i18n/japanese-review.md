@@ -67,7 +67,7 @@ quest results screen (native review, 2026-11).
 | `tab.survival` | Survival | 生存 |  |
 | `tab.survival.blurb` | Per-hunter HP and DPS over time with time-in-danger summary. Requires HuntDumper 0.11+. | ハンター別のHPとDPSの推移、危険時間の集計。HuntDumper 0.11 以降が必要です。 |  |
 | `tab.leaderboard` | Leaderboard | ランキング |  |
-| `tab.leaderboard.blurb` | Best players by DPS over cleared hunts — filterable by monster, stars, weapon and min hunts. | クリア済みハントのDPSでハンターをランキング。モンスター・難易度・武器・最低ハント数で絞り込み。 |  |
+| `tab.leaderboard.blurb` | Best players by DPS, 2/3/4-player damage share, or cart index over cleared hunts — filterable by monster, stars, weapon and min hunts. | クリア済みハントのDPS、2・3・4人編成のダメージシェア、力尽き指数でハンターをランキング。モンスター・難易度・武器・最低ハント数で絞り込み。 |  |
 | `tab.highscores` | High Scores | ハイスコア |  |
 | `tab.highscores.blurb` | One row per player in every cleared hunt, ranked by individual DPS or fastest clear. Scoped to the hunters bar above; filterable by monster, weapon and stars. | クリアしたハントのプレイヤーを1行ずつ、個人DPSまたは最速クリアで並べます。上のハンター選択が対象。モンスター・武器・難易度で絞り込み。 |  |
 | `tab.compare` | Compare | 比較 |  |
@@ -80,7 +80,7 @@ quest results screen (native review, 2026-11).
 | `tab.buffs.blurb` | Consumable, skill, song and debuff uptime for the local player, plus the monster's enrage and ailment timeline. Recorded by the HunterPie Analytics companion. | ローカルプレイヤーのアイテム・スキル・旋律・デバフの維持時間と、モンスターの怒り・状態異常のタイムライン。HunterPie Analytics コンパニオンが記録します。 |  |
 
 ## Hunter scope bar, party filter, weapon/build pickers
-<sub>locales/*/scope.json · 28 strings</sub>
+<sub>locales/*/scope.json · 29 strings</sub>
 
 | key | English | 日本語 | source |
 | --- | --- | --- | --- |
@@ -94,6 +94,7 @@ quest results screen (native review, 2026-11).
 | `scope.clear` | clear | クリア |  |
 | `scope.party` | Party: | パーティ: |  |
 | `scope.partyFilter` | Party size filter | パーティ人数で絞り込み |  |
+| `scope.partyFixed` | Party size is set by the selected Leaderboard board ({n}) | 選択中のランキング種別によりパーティ人数は {n} 人に固定されています |  |
 | `scope.weapon` | Weapon | 武器 |  |
 | `scope.allWeapons` | All weapons | すべての武器 |  |
 | `scope.weaponName` | Weapon name | 武器名 |  |
@@ -114,7 +115,7 @@ quest results screen (native review, 2026-11).
 | `scope.search.noMatches` | no matches | 一致なし |  |
 
 ## Settings dialog, update pill, mod pill, What's new
-<sub>locales/*/settings.json · 103 strings</sub>
+<sub>locales/*/settings.json · 114 strings</sub>
 
 | key | English | 日本語 | source |
 | --- | --- | --- | --- |
@@ -154,6 +155,11 @@ quest results screen (native review, 2026-11).
 | `changelog.1.4.1.0` | High Scores now ranks every player in a cleared hunt as their own row, so two hunters using the same weapon both appear instead of only the higher DPS being shown. | ハイスコアが、クリアしたハント内の各プレイヤーをそれぞれ1行としてランキングするようになりました。同じ武器を使う2人でも、DPSが高い1人だけでなく両方が表示されます。 |  |
 | `changelog.1.4.1.1` | Weapon filters keep every player using that weapon, and hunter scope keeps the full party breakdown on each row. Headings now refer to player scores. | 武器フィルターではその武器を使う全プレイヤーが残り、ハンター範囲を絞っても各行のパーティ内訳は全員表示されます。見出しもプレイヤースコアの表記になりました。 |  |
 | `changelog.1.4.1.title` | High Scores per player | ハイスコアをプレイヤーごとに |  |
+| `changelog.1.5.0.0` | Leaderboard now has 2-, 3-, and 4-player damage-share boards plus a Carts board built from Survival HP. Every board shows each player's position, sortable columns, and total detected carts; 4 carts in a hunt = cart index 1.00. | リーダーボードに2人・3人・4人編成のダメージシェアと、生存HPから算出する力尽き回数ボードを追加しました。どのボードにも順位・並べ替え可能な列・合計力尽き回数を表示し、1ハント4回力尽きの平均が力尽き指数1.00です。 |  |
+| `changelog.1.5.0.1` | The Hunts tab and manager now load every hunt, so older hunts are found without narrowing the hunter scope. The Hunts manager can select multiple hunts and delete them in one confirmed batch. | ハントタブとハント管理がすべてのハントを読み込むようになり、ハンター範囲を絞らなくても古いハントを検索できます。ハント管理では複数ハントを選んでまとめて削除できます（確認あり）。 |  |
+| `changelog.1.5.0.2` | Settings → Data now has a Hunt data choice: All hunts or HunterPie data only (hides REFramework-only hunts from stats while keeping them in the hunt manager). | 設定 → データに「ハントデータ」を追加しました。「すべてのハント」と「HunterPie データのみ」（REFramework のみのハントを統計から除外し、ハント管理には残します）を切り替えられます。 |  |
+| `changelog.1.5.0.3` | Cart totals count multi-monster quests once per quest instance. No mod update or database rebuild is needed; HuntDumper 0.12.9 is still bundled, and the optional 0.12.9 mod update only adds 1.43 failed-quest detection. | マルチモンスタークエストの力尽き回数はクエストごとに1回として数えます。MOD の更新やデータベースの再構築は不要で、HuntDumper 0.12.9 を同梱しています。0.12.9 への MOD 更新は任意で、ゲーム 1.43 の失敗判定が改善されるだけです。 |  |
+| `changelog.1.5.0.title` | Leaderboard, Hunt manager & Hunt data | リーダーボード・ハント管理・ハントデータ |  |
 | `settings.checkUpdates` | Check for updates | アップデートを確認 |  |
 | `settings.checkUpdatesHint` | Asks GitHub for the latest release so the app can update itself in place. Off = no network requests at all. | GitHub に最新リリースを問い合わせ、アプリをその場で更新できるようにします。オフにするとネットワーク通信は一切行いません。 |  |
 | `settings.data` | Data | データ |  |
@@ -171,6 +177,10 @@ quest results screen (native review, 2026-11).
 | `settings.exportsHintTail` | . | 。 |  |
 | `settings.exportsMissing` | Not found yet: {dirs} | まだ見つかりません: {dirs} |  |
 | `settings.exportsRemove` | Remove {dir} | {dir} を削除 |  |
+| `settings.huntData` | Hunt data | ハントデータ |  |
+| `settings.huntDataAll` | All hunts | すべてのハント |  |
+| `settings.huntDataHunterpie` | HunterPie data only | HunterPie データのみ |  |
+| `settings.huntDataHint` | Use every hunt, or only hunts captured by the HunterPie companion with granular DPS data (curves, party damage, buffs). REFramework-only hunts have only the mod's summary data and stay available in the hunt manager. | すべてのハントを対象にするか、HunterPie コンパニオンの詳細なDPSデータ（カーブ・パーティダメージ・バフ）があるハントだけを対象にするかを選びます。REFramework のみのハントには MOD の概要データしかなく、ハント管理には残ります。 |  |
 | `settings.includeFailed` | Include failed hunts | 失敗したハントを含める |  |
 | `settings.includeFailedHint` | Counts carted-out quests in performance stats. Clear rates always count failures, and hunts that never engaged a target aren't recorded at all. | クエスト失敗（力尽きて戻された）ハントも成績に含めます。クリア率は常に失敗を数え、ターゲットと交戦しなかったハントは記録されません。 |  |
 | `settings.language` | Language | 言語 |  |
@@ -196,6 +206,8 @@ quest results screen (native review, 2026-11).
 | `settings.title` | Settings | 設定 |  |
 | `settings.toast.dpsEngagement` | DPS now divides by first → last hit | DPS は初撃 → 最後の攻撃で割るようになりました |  |
 | `settings.toast.dpsQuest` | DPS now divides by own first hit → quest end | DPS は自身の初撃 → クエスト終了で割るようになりました |  |
+| `settings.toast.allHunts` | Including all hunts | すべてのハントを対象にしました |  |
+| `settings.toast.hunterpieOnly` | Only hunts with HunterPie DPS data | HunterPie のDPSデータがあるハントのみにしました |  |
 | `settings.toast.filterOff` | Quest-objective filter off — auto-hidden hunts restored | クエスト目標フィルターをオフ — 自動非表示だったハントを復元しました |  |
 | `settings.toast.filterOn` | Quest-objective filter on | クエスト目標フィルターをオンにしました |  |
 | `settings.toast.filterPartial` | Filter applied to known hunts; older hunts need Full recheck (another import may be running) | 既知のハントにはフィルターを適用しました。古いハントには「完全再確認」が必要です（別のインポートが実行中の可能性があります）。 |  |
@@ -223,7 +235,7 @@ quest results screen (native review, 2026-11).
 | `settings.whatsNew.releaseNotes` | Full release notes on GitHub | GitHub でリリースノート全文を見る |  |
 
 ## Tables, filters, empty states, dialogs, toasts, charts, hunt manager
-<sub>locales/*/table.json · 61 strings</sub>
+<sub>locales/*/table.json · 69 strings</sub>
 
 | key | English | 日本語 | source |
 | --- | --- | --- | --- |
@@ -268,9 +280,17 @@ quest results screen (native review, 2026-11).
 | `table.hunts.title` | All hunts | すべてのハント |  |
 | `table.hunts.search` | Search by monster, #id, or date… | モンスター・#ID・日付で検索… |  |
 | `table.hunts.showDeleted` | Show deleted | 削除済みを表示 |  |
+| `table.hunts.selectAll` | Select all | すべて選択 |  |
+| `table.hunts.selectHunt` | Select hunt #{id} | ハント #{id} を選択 |  |
+| `table.hunts.selectedCount` | {count} selected | {count} 件選択中 |  |
+| `table.hunts.clearSelection` | Clear | 選択解除 |  |
+| `table.hunts.deleteSelected` | Delete selected ({count}) | 選択を削除 ({count}) |  |
 | `table.hunts.confirmLabel` | Confirm delete | 削除の確認 |  |
 | `table.hunts.confirmBefore` | Delete hunt | ハント |  |
 | `table.hunts.confirmAfter` | ? It is removed from every stat and from this list, and a re-import won't bring it back. | を削除しますか？すべての統計とこの一覧から削除され、再インポートしても元に戻りません。 |  |
+| `table.hunts.confirmBatch` | Delete {count} selected hunts? They are removed from every stat and from this list, and a re-import won't bring them back. | 選択した {count} 件のハントを削除しますか？すべての統計とこの一覧から削除され、再インポートしても元に戻りません。 |  |
+| `table.hunts.deletedBatchToast.one` | Deleted {count} hunt. | ハント {count} 件を削除しました。 |  |
+| `table.hunts.deletedBatchToast.other` | Deleted {count} hunts. | ハント {count} 件を削除しました。 |  |
 | `table.hunts.toggleFailed` | Toggle failed | 切り替えに失敗しました |  |
 | `table.hunts.deleteFailed` | Delete failed | 削除に失敗しました |  |
 | `table.hunts.restoreFailed` | Restore failed | 復元に失敗しました |  |
@@ -547,19 +567,37 @@ quest results screen (native review, 2026-11).
 | `survival.toggle.show` | Show {name} | {name} を表示 |  |
 
 ## Leaderboard tab
-<sub>locales/*/views.leaderboard.json · 9 strings</sub>
+<sub>locales/*/views.leaderboard.json · 27 strings</sub>
 
 | key | English | 日本語 | source |
 | --- | --- | --- | --- |
+| `leaderboard.board.aria` | Leaderboard board | ランキング種別 |  |
+| `leaderboard.board.dps` | DPS | DPS |  |
+| `leaderboard.board.share2` | Damage share · 2-player | ダメージシェア・2人 |  |
+| `leaderboard.board.share3` | Damage share · 3-player | ダメージシェア・3人 |  |
+| `leaderboard.board.share4` | Damage share · 4-player | ダメージシェア・4人 |  |
+| `leaderboard.board.carts` | Carts | 力尽き回数 |  |
 | `leaderboard.col.player` | Player | ハンター |  |
 | `leaderboard.col.hunts` | Hunts | ハント数 |  |
 | `leaderboard.col.avgDps` | Avg DPS | 平均DPS |  |
 | `leaderboard.col.bestDps` | Best DPS | 最高DPS |  |
+| `leaderboard.col.avgShare` | Avg damage share | 平均ダメージシェア |  |
+| `leaderboard.col.carts` | Total carts | 合計力尽き回数 |  |
+| `leaderboard.col.maxCarts` | Max in a hunt | 1ハント最多 |  |
+| `leaderboard.col.hpHunts` | HP hunts | HP計測ハント |  |
+| `leaderboard.col.cartIndex` | Cart index | 力尽き指数 |  |
 | `leaderboard.filter.minHunts` | Min hunts | 最小ハント数 |  |
 | `leaderboard.empty.scope` | Try a lower min-hunts gate or a different filter combination. | 最小ハント数を下げるか、別のフィルタ条件を試してください。 |  |
 | `leaderboard.empty.none` | Try a lower min-hunts gate or import more hunts. | 最小ハント数を下げるか、ハントを追加でインポートしてください。 |  |
 | `leaderboard.empty.what` | hunters match these filters | 条件に一致するハンター |  |
+| `leaderboard.empty.cartsWhat` | HP-tracked hunts match these filters | 条件に一致するHP計測ハント |  |
+| `leaderboard.empty.cartsNone` | Cart tracking needs Survival HP samples from HuntDumper 0.11+ (REFramework mod). Near-zero HP is not counted as a cart. | 力尽き回数の判定には HuntDumper 0.11 以降（REFramework MOD）のHPサンプルが必要です。0%に近いだけのHPは数えません。 |  |
 | `leaderboard.heading` | Best players by DPS — click a header to sort ({count}) | DPS上位プレイヤー — 見出しをクリックで並べ替え（{count}） |  |
+| `leaderboard.heading.share` | Damage share — {party}-player hunts — click a header to sort ({count}) | ダメージシェア — {party}人ハント — 見出しをクリックで並べ替え（{count}） |  |
+| `leaderboard.heading.carts` | Cart index — click a header to sort ({count}) | 力尽き指数 — 見出しをクリックで並べ替え（{count}） |  |
+| `leaderboard.shareNote` | Average share of the full party's damage across {party}-player hunts (supporters excluded). | サポーターを除くパーティ全体のダメージに対する平均シェア（{party}人ハント）。 |  |
+| `leaderboard.cartsNote` | Average per-hunt cart rating from Survival HP: 4 carts in a hunt = 1.00 (insurance meal maximum). Only hunts with that hunter's HP samples count; multi-monster quests count once; near-zero HP is ignored. | 生存HPから算出した1ハント平均の力尽き指数：1ハントで4回力尽きると1.00（保険飯込みの上限）。各ハンターのHPサンプルがあるハントだけを集計し、マルチモンスタークエストは1回として数え、0%に近いだけのHPは無視します。 |  |
+| `leaderboard.cartsHint` | Total carts detected from Survival HP (up to 4 per hunt). — means no HP samples for that hunter. | 生存HPから検出した合計力尽き回数（1ハント最大4回）。— はそのハンターのHPサンプルがないことを示します。 |  |
 
 ## High scores tab
 <sub>locales/*/views.highscores.json · 18 strings</sub>

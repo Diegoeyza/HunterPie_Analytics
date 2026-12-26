@@ -9,6 +9,7 @@
   "scope.clear": "クリア",
   "scope.party": "パーティ:",
   "scope.partyFilter": "パーティ人数で絞り込み",
+  "scope.partyFixed": "選択中のランキング種別によりパーティ人数は {n} 人に固定されています",
   "scope.weapon": "武器",
   "scope.allWeapons": "すべての武器",
   "scope.weaponName": "武器名",

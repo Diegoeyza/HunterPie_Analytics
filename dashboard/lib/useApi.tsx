@@ -1,7 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
-import { apiGetCached, apiInvalidate, subscribeInvalidate } from "./api";
+import { apiGetCached, apiInvalidate, subscribeInvalidate, type HuntSummary } from "./api";
 
 export type ApiParams = Record<string, string | number | boolean | null | undefined>;
 
@@ -62,6 +62,53 @@ export function useApi<T>(path: string, params?: ApiParams | null): UseApiResult
     apiInvalidate(path);
     setNonce((n) => n + 1);
   }, [path]);
+
+  return { data, error, loading: key !== null && data === null && error === null, refetch };
+}
+
+/** Load every hunt summary by paging through `/hunts` (the API caps one
+ *  response at 2000 rows). Keeping the whole list in one result lets the
+ *  Hunts tab and manager search/filter older hunts client-side without
+ *  depending on the active hunter scope. */
+export function useAllHunts(params?: ApiParams | null): UseApiResult<{ hunts: HuntSummary[] }> {
+  const key = params === null ? null : apiKey("/hunts", params);
+  const [data, setData] = useState<{ hunts: HuntSummary[] } | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  const [nonce, setNonce] = useState(0);
+
+  useEffect(() => {
+    if (key === null) {
+      setData(null);
+      setError(null);
+      return;
+    }
+    let live = true;
+    setError(null);
+    (async () => {
+      try {
+        const all: HuntSummary[] = [];
+        const pageSize = 1000;
+        for (let offset = 0; ; offset += pageSize) {
+          const page = await apiGetCached<{ hunts: HuntSummary[] }>(
+            "/hunts", { ...(params ?? {}), limit: pageSize, offset });
+          all.push(...page.hunts);
+          if (page.hunts.length < pageSize) break;
+        }
+        if (live) setData({ hunts: all });
+      } catch (e) {
+        if (live) setError(e instanceof Error ? e.message : String(e));
+      }
+    })();
+    return () => { live = false; };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [key, nonce]);
+
+  useEffect(() => subscribeInvalidate(() => setNonce((n) => n + 1)), []);
+
+  const refetch = useCallback(() => {
+    apiInvalidate("/hunts");
+    setNonce((n) => n + 1);
+  }, []);
 
   return { data, error, loading: key !== null && data === null && error === null, refetch };
 }

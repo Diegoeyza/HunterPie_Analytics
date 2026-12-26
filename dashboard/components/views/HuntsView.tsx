@@ -11,7 +11,7 @@ import { t as tr, useT } from "@/lib/i18n";
 import { awardExplain, awardName, monsterName, weaponTypeName } from "@/lib/names";
 import { fmtAward, fmtClearTime, fmtDateTime, fmtDps, fmtInt, fmtPct, fmtTime } from "../../lib/format";
 import { type Metric, computeDps, smoothDps, computeBurst } from "../../lib/metrics";
-import { ApiState, useApi } from "../../lib/useApi";
+import { ApiState, useAllHunts, useApi } from "../../lib/useApi";
 import ChartTooltip from "../ChartTooltip";
 import { TICK } from "../ChartKit";
 import Collapsible from "../Collapsible";
@@ -467,8 +467,7 @@ export default function HuntsView({ scope, weaponName, partySize, includeFailed,
   // in favorites mode un-starring a row also drops it from the list.
   const [favoriteOverrides, setFavoriteOverrides] = useState<Map<number, boolean>>(new Map());
 
-  const { data, error, loading } = useApi<{ hunts: HuntSummary[] }>("/hunts", {
-    limit: 500,
+  const { data, error, loading } = useAllHunts({
     ...(scope.length > 0 && { player_ids: scope.join(",") }),
     ...(weaponName && { weapon_name: weaponName }),
     ...(partySize != null && { players: partySize }),

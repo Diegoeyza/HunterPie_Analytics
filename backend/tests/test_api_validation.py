@@ -22,6 +22,7 @@ def test_out_of_range_params_are_422():
     assert client.get("/api/hunts", params={"limit": 0}).status_code == 422
     assert client.get("/api/hunts",
                       params={"limit": 99999}).status_code == 422
+    assert client.get("/api/hunts", params={"offset": -1}).status_code == 422
     assert client.get("/api/progress", params={"window": 0}).status_code == 422
     assert client.get("/api/compare", params={"window": 999}).status_code == 422
     assert client.get("/api/quests/detail",
@@ -30,12 +31,16 @@ def test_out_of_range_params_are_422():
                       params={"sort_by": "bogus"}).status_code == 422
     assert client.get("/api/leaderboard",
                       params={"min_hunts": 0}).status_code == 422
+    assert client.get("/api/leaderboard",
+                      params={"metric": "bogus"}).status_code == 422
 
 
 def test_patch_bodies_validated():
     client, _ = make_client(seed_two_hunts)
     hunt_id = client.get("/api/hunts").json()["hunts"][0]["id"]
     # missing body / wrong shape -> 422, not 500
+    assert client.post("/api/hunts/batch-delete", json={"ids": []}).status_code == 422
+    assert client.post("/api/hunts/batch-delete").status_code == 422
     assert client.patch(f"/api/hunts/{hunt_id}/ignore").status_code == 422
     ok = client.patch(f"/api/hunts/{hunt_id}/ignore", json={"ignored": True})
     assert ok.status_code == 200 and ok.json()["ignored"] is True

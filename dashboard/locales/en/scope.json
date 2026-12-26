@@ -9,6 +9,7 @@
   "scope.clear": "clear",
   "scope.party": "Party:",
   "scope.partyFilter": "Party size filter",
+  "scope.partyFixed": "Party size is set by the selected Leaderboard board ({n})",
   "scope.weapon": "Weapon",
   "scope.allWeapons": "All weapons",
   "scope.weaponName": "Weapon name",

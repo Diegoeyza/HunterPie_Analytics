@@ -71,8 +71,9 @@ data, and they merge per hunt (never double-counted):
   keeps 2-hunt groups from dominating.
 - **Highlights** — the 30 quest-end awards (hunter highlights) and average
   damage share, per monster / weapon / hunter.
-- **Leaderboards & records** — best players by DPS, one row per cleared hunt
-  ranked by DPS or clear time.
+- **Leaderboards & records** — best players by DPS, 2/3/4-player damage share,
+  cart index and total carts, plus one row per cleared hunt ranked by DPS or
+  clear time.
 - **Weapons, Survival, Compare, Synergy, Activity, Buffs, Review** — weapon
   breakdowns, per-hunter HP and time-in-danger, you-vs-party comparisons,
   teammate pairings, daily activity, buff uptime, and hunter-name cleanup.
@@ -91,7 +92,8 @@ and back-button safe.
 **Settings (gear icon)** — switch the interface language (English / 日本語),
 light/dark theme, choose whether **failed
 (carted-out) quests count in the stats**, hide hunts for monsters that were
-**not the quest objective**, and toggle **Check for updates**. By default only
+**not the quest objective**, choose **all hunts or only hunts with HunterPie
+DPS data**, and toggle **Check for updates**. By default only
 cleared hunts feed DPS and rankings; clear-rate columns always count failures.
 The setting is remembered and synced to the URL (`?failed=1`). The update check
 is opt-out: turn it off for zero network access.
@@ -101,6 +103,11 @@ target (an invading Guardian Rathalos, for example) exactly like pressing
 Ignore — and switching it off restores them. It applies to older hunts too
 when the companion recorded target identity, and it never overrides a manual
 Ignore.
+
+The **Hunt data** setting switches between **All hunts** and **HunterPie data
+only**. HunterPie data only hides REFramework-only hunts that lack granular
+HunterPie DPS curves, party damage and buffs; they stay available in the hunt
+manager.
 
 ### The tabs
 
@@ -113,7 +120,7 @@ Ignore.
 | **Damage curves** | Per-hunt cumulative damage / DPS for all party members, monster HP overlay, enrage markers. |
 | **Hunts** | Every run, latest first, with search by hunt #, hunter, monster, date or quest — click a row for party damage, DPS and the damage curve. |
 | **Survival** | Per-hunter HP and DPS over time with time-in-danger summary. Requires HuntDumper 0.11+. |
-| **Leaderboard** | Best players by DPS over cleared hunts. |
+| **Leaderboard** | Best players by DPS, 2/3/4-player damage share, or cart index / total carts over cleared hunts. |
 | **High Scores** | One row per player per cleared hunt, ranked by individual DPS or clear time — high scores per weapon. |
 | **Compare** | Scoped hunters vs the whole party, hunt by hunt. |
 | **Activity** | Hunts per day, clear rate, total damage. |
@@ -311,6 +318,11 @@ Failed hunts are included by default (they feed DPS and rankings too). Turn off
 **Settings (gear) → Include failed hunts** to restrict performance stats to
 cleared hunts. Clear rates always count failures either way.
 
+**REFramework-only hunts are showing up in the stats.**
+Hunts captured only by the mod have summary damage but no granular HunterPie
+DPS data. Switch **Settings (gear) → Hunt data → HunterPie data only** to
+exclude them from stats and listings; **All hunts** includes everything.
+
 **A quest is missing entirely.**
 Hunts where no monster ever dropped below **40% HP** are treated as
 "not engaged" and skipped at import (environment damage from a turf war isn't a
@@ -332,6 +344,7 @@ it in the manager list; Restore brings it back. **Delete** removes it from the
 stats and from that list for good — the row is kept only so a later import of
 the same export can't recreate it, and it stays gone after a full recheck.
 Tick **Show deleted** in the same dialog to review or restore deleted hunts.
+Tick multiple hunts (or **Select all**) and use **Delete selected** to batch-delete them in one confirmed transaction.
 
 **Multi-monster quests look split.**
 One hunt row is created per monster, each carrying the full quest damage

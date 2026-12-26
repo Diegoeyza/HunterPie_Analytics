@@ -37,6 +37,7 @@ export default function SettingsMenu({ includeFailed, onIncludeFailed,
   const [newDir, setNewDir] = useState("");
   const [dpsWindow, setDpsWindow] = useState("quest");
   const [questTargetsOnly, setQuestTargetsOnly] = useState(false);
+  const [hunterpieOnly, setHunterpieOnly] = useState(false);
   const [saving, setSaving] = useState(false);
   const toast = useToast();
   const { locale, setLocale, t } = useT();
@@ -61,15 +62,18 @@ export default function SettingsMenu({ includeFailed, onIncludeFailed,
         setEnvOverride(s.env_override);
         setDpsWindow(s.dps_window === "quest" ? "quest" : "engagement");
         setQuestTargetsOnly(s.quest_targets_only === true);
+        setHunterpieOnly(s.hunterpie_only === true);
       })
       .catch(() => { /* settings are optional; imports still auto-detect */ });
   }, []);
 
-  const saveSettings = async (dirs: string[], window: string, targetsOnly: boolean) => {
+  const saveSettings = async (dirs: string[], window: string, targetsOnly: boolean,
+                              hunterpie: boolean) => {
     setSaving(true);
     try {
       const s = await apiPut<AppSettings>("/settings", {
         export_dirs: dirs, dps_window: window, quest_targets_only: targetsOnly,
+        hunterpie_only: hunterpie,
       });
       setExportDirs(s.export_dirs);
       setMissing(s.missing);
@@ -77,6 +81,7 @@ export default function SettingsMenu({ includeFailed, onIncludeFailed,
       setEnvOverride(s.env_override);
       setDpsWindow(s.dps_window === "quest" ? "quest" : "engagement");
       setQuestTargetsOnly(s.quest_targets_only === true);
+      setHunterpieOnly(s.hunterpie_only === true);
       setNewDir("");
       apiInvalidate();
       return s;
@@ -89,7 +94,7 @@ export default function SettingsMenu({ includeFailed, onIncludeFailed,
   };
 
   const saveDirs = async (dirs: string[]) => {
-    const saved = await saveSettings(dirs, dpsWindow, questTargetsOnly);
+    const saved = await saveSettings(dirs, dpsWindow, questTargetsOnly, hunterpieOnly);
     if (saved) toast.push(missing.length > 0
       ? t("settings.toast.savedMissing")
       : t("settings.toast.saved"));
@@ -98,7 +103,7 @@ export default function SettingsMenu({ includeFailed, onIncludeFailed,
 
   const saveDpsWindow = async (window: string) => {
     setDpsWindow(window);
-    const saved = await saveSettings(exportDirs, window, questTargetsOnly);
+    const saved = await saveSettings(exportDirs, window, questTargetsOnly, hunterpieOnly);
     if (saved) toast.push(window === "quest"
       ? t("settings.toast.dpsQuest")
       : t("settings.toast.dpsEngagement"));
@@ -110,7 +115,7 @@ export default function SettingsMenu({ includeFailed, onIncludeFailed,
   // have none, recheck the exports in the background to backfill them.
   const saveQuestTargetsOnly = async (next: boolean) => {
     setQuestTargetsOnly(next);
-    const saved = await saveSettings(exportDirs, dpsWindow, next);
+    const saved = await saveSettings(exportDirs, dpsWindow, next, hunterpieOnly);
     if (!saved) return;
     if (!next) {
       toast.push(t("settings.toast.filterOff"));
@@ -145,6 +150,15 @@ export default function SettingsMenu({ includeFailed, onIncludeFailed,
       }
     } catch {
       toast.push(t("settings.toast.filterPartial"), true);
+    }
+  };
+
+  const saveHunterpieOnly = async (next: boolean) => {
+    const saved = await saveSettings(exportDirs, dpsWindow, questTargetsOnly, next);
+    if (saved) {
+      toast.push(next
+        ? t("settings.toast.hunterpieOnly")
+        : t("settings.toast.allHunts"));
     }
   };
 
@@ -269,6 +283,24 @@ export default function SettingsMenu({ includeFailed, onIncludeFailed,
               </label>
               <p className="settings-hint">
                 {t("settings.includeFailedHint")}
+              </p>
+              <div className="settings-row">
+                <span>{t("settings.huntData")}</span>
+                <div className="seg" role="group" aria-label={t("settings.huntData")}>
+                  <button type="button" className={!hunterpieOnly ? "on" : ""}
+                    aria-pressed={!hunterpieOnly} disabled={saving}
+                    onClick={() => saveHunterpieOnly(false)}>
+                    {t("settings.huntDataAll")}
+                  </button>
+                  <button type="button" className={hunterpieOnly ? "on" : ""}
+                    aria-pressed={hunterpieOnly} disabled={saving}
+                    onClick={() => saveHunterpieOnly(true)}>
+                    {t("settings.huntDataHunterpie")}
+                  </button>
+                </div>
+              </div>
+              <p className="settings-hint">
+                {t("settings.huntDataHint")}
               </p>
               <label className="settings-row settings-check">
                 <input type="checkbox" checked={questTargetsOnly} disabled={saving}

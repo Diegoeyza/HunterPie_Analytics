@@ -7,9 +7,13 @@ from __future__ import annotations
 
 from sqlalchemy import and_, true
 
+from . import settings
 from .models import Hunt
 
 MAX_LIMIT = 2000
+# Batch delete accepts the whole hunt manager selection; the manager can hold
+# more rows than a single /hunts response page, so don't reuse MAX_LIMIT here.
+MAX_BATCH_DELETE = 10000
 MAX_POINTS = 5000
 MAX_WINDOW = 60
 MAX_TOP_N = 25
@@ -40,8 +44,13 @@ def visible():
     """Filter for user-visible hunts (NULL-safe: pre-flag rows are NULL).
 
     Soft-deleted hunts (``deleted_at``) are always hidden, even when a caller
-    opts into ignored rows."""
-    return and_(Hunt.ignored.isnot(True), Hunt.deleted_at.is_(None))
+    opts into ignored rows. With the ``hunterpie_only`` setting on, mod-only
+    REFramework hunts are hidden from every stats/list view too (the hunt
+    manager opts into ignored/all rows via ``include_ignored``)."""
+    cond = and_(Hunt.ignored.isnot(True), Hunt.deleted_at.is_(None))
+    if settings.hunterpie_only():
+        cond = and_(cond, Hunt.source == "hunterpie")
+    return cond
 
 
 def cleared(include_failed: bool):

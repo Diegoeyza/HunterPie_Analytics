@@ -369,6 +369,10 @@ main {
 .seg button + button { border-left: 1px solid var(--border); }
 .seg button:hover { color: var(--text); }
 .seg button.on { background: var(--panel-2); color: var(--text); }
+.seg button:disabled { cursor: default; opacity: 0.6; }
+.seg button:hover:disabled { color: var(--muted); }
+.seg button.on:disabled { opacity: 1; }
+.seg button.on:hover:disabled { color: var(--text); }
 .seg.derived button.on,
 .seg.derived button.on:hover {
   background: var(--accent); color: var(--bg);
@@ -535,11 +539,24 @@ table.grid tbody tr.selected td { background: var(--row-hover); box-shadow: inse
 .row-action.danger { color: var(--bad); border-color: rgba(224, 92, 92, 0.45); }
 .row-action.danger:hover { color: #fff; background: var(--bad); border-color: var(--bad); }
 
-/* Hunts manager: delete confirmation + deleted-row state */
+/* Hunts manager: selection, delete confirmation + deleted-row state */
+.hunt-toolbar {
+  display: flex; align-items: center; gap: 6px 14px; flex-wrap: wrap;
+  margin: -4px 0 10px;
+}
 .hunt-filter {
-  display: flex; align-items: center; gap: 6px; margin: -4px 0 10px;
+  display: flex; align-items: center; gap: 6px;
   color: var(--muted); font-size: 12px; cursor: pointer;
 }
+.hunt-batch {
+  display: flex; align-items: center; gap: 8px; flex-wrap: wrap;
+  margin-left: auto; color: var(--muted); font-size: 12px;
+}
+.hunt-select {
+  width: 15px; height: 15px; flex: none; margin: 0;
+  accent-color: var(--accent); cursor: pointer;
+}
+.hunt-select:disabled { cursor: default; }
 .confirm-bar {
   display: flex; align-items: center; gap: 10px; flex-wrap: wrap;
   background: rgba(224, 92, 92, 0.10);

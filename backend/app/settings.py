@@ -31,6 +31,10 @@ DEFAULT_DPS_WINDOW = DPS_WINDOW_QUEST
 #: objective is still imported but auto-hidden (``ignored``), exactly like
 #: pressing Ignore — and switching the option off restores those hunts.
 DEFAULT_QUEST_TARGETS_ONLY = False
+#: Hunt data source filter. When on, only hunts captured by the HunterPie
+#: companion (with granular DPS snapshots/curves) are included in the
+#: dashboard; REFramework-only hunts stay in the DB and the hunt manager.
+DEFAULT_HUNTERPIE_ONLY = False
 
 
 def settings_path() -> Path:
@@ -49,6 +53,7 @@ def settings_path() -> Path:
 def _defaults() -> dict:
     return {"export_dirs": [], "dps_window": DEFAULT_DPS_WINDOW,
             "quest_targets_only": DEFAULT_QUEST_TARGETS_ONLY,
+            "hunterpie_only": DEFAULT_HUNTERPIE_ONLY,
             "quest_targets_backfilled": False,
             # UI bookkeeping: the last app version whose release note was
             # acknowledged. Kept server-side because the desktop app's origin
@@ -78,6 +83,7 @@ def load_settings(path: Path | None = None) -> dict:
         if isinstance(dirs, list) else [],
         "dps_window": window if window in DPS_WINDOWS else DEFAULT_DPS_WINDOW,
         "quest_targets_only": raw.get("quest_targets_only") is True,
+        "hunterpie_only": raw.get("hunterpie_only") is True,
         # Bookkeeping (not a user preference): survives load/save so every
         # settings PUT doesn't re-arm the one-time target backfill.
         "quest_targets_backfilled": raw.get("quest_targets_backfilled") is True,
@@ -109,6 +115,11 @@ def dps_window(path: Path | None = None) -> str:
 def quest_targets_only(path: Path | None = None) -> bool:
     """True when non-objective monsters should be imported hidden."""
     return load_settings(path)["quest_targets_only"]
+
+
+def hunterpie_only(path: Path | None = None) -> bool:
+    """True when stats/listings should exclude REFramework-only hunts."""
+    return load_settings(path)["hunterpie_only"]
 
 
 def quest_targets_backfilled(path: Path | None = None) -> bool:

@@ -134,6 +134,8 @@ export interface AppSettings {
   dps_window: string;
   /** Hide hunts whose monster was not the quest objective (auto-ignore). */
   quest_targets_only: boolean;
+  /** Only include hunts captured by the HunterPie companion (granular DPS). */
+  hunterpie_only: boolean;
   /** Rows hidden/restored by the last settings save (PUT only). */
   filter_applied?: number;
   /** Companion hunts with no stored target identity (PUT with the filter on):

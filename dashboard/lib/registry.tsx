@@ -29,6 +29,8 @@ export interface ViewCtx {
   setScope: (ids: number[]) => void;
   /** Global party-size filter: exact hunters per hunt. Null = all sizes. */
   partySize: number | null;
+  /** Lock the global Party selector to a view-fixed size; null releases it. */
+  setPartyFixed: (size: number | null) => void;
   /** Count failed (carted-out) hunts in performance stats (settings menu). */
   includeFailed: boolean;
   /** Global favorites mode: views fetch only `favorites=1` hunts. */
@@ -92,7 +94,7 @@ export const TABS: TabDef[] = [
     id: "leaderboard",
     title: "tab.leaderboard",
     blurb: "tab.leaderboard.blurb",
-    render: (ctx) => <LeaderboardView scope={ctx.scope} variantId={ctx.variantId} weaponName={ctx.weaponName} clearScope={ctx.clearScope} partySize={ctx.partySize} includeFailed={ctx.includeFailed} favoritesOnly={ctx.favoritesOnly} />,
+    render: (ctx) => <LeaderboardView scope={ctx.scope} variantId={ctx.variantId} weaponName={ctx.weaponName} clearScope={ctx.clearScope} partySize={ctx.partySize} setPartyFixed={ctx.setPartyFixed} includeFailed={ctx.includeFailed} favoritesOnly={ctx.favoritesOnly} />,
   },
   {
     id: "high-scores",

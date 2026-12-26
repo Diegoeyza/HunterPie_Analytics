@@ -92,6 +92,19 @@ def test_hunts_player_filter():
                       params={"player_ids": "9999"}).json()["hunts"] == []
 
 
+def test_hunts_offset_paginates():
+    """Offset pages through the full hunt list in the same newest-first order."""
+    client, _ = make_client(seed_two_hunts)
+    newest = client.get("/api/hunts",
+                        params={"limit": 1}).json()["hunts"]
+    older = client.get("/api/hunts",
+                       params={"limit": 1, "offset": 1}).json()["hunts"]
+    assert [h["id"] for h in newest] == [2]
+    assert [h["id"] for h in older] == [1]
+    assert client.get("/api/hunts",
+                      params={"limit": 10, "offset": 2}).json()["hunts"] == []
+
+
 def test_hunts_flag_buff_data():
     """`/hunts` flags buff data only when the hunt holds displayable
     abnormalities. Buffs are companion-only, so a mod-only hunt never
@@ -958,6 +971,261 @@ def test_leaderboard():
     assert [r["player"] for r in scoped] == ["Pal"]
 
 
+def _leaderboard_hunt(s, hid, members, *, cleared=True, health=None,
+                      start=None, monster_id=27, monster_name="Arkveld"):
+    """One hunt for the Leaderboard metric tests.
+
+    ``members`` = [(name, weapon_id, damage, is_supporter)]; ``health`` maps a
+    player name to sorted ``[(t, hp_fraction)]`` Survival samples.
+    """
+    from app.ingest import upsert_hunt
+
+    start = start or (datetime(2026, 10, 1, 10, 0) + timedelta(days=hid))
+    player_health = []
+    for name, series in (health or {}).items():
+        for ts, hp in series:
+            player_health.append({
+                "display_name": name, "ts_offset_seconds": ts,
+                "hp_fraction": hp, "red_fraction": 0.0, "max_hp": 150.0})
+    upsert_hunt(s, {
+        "quest_id_external": f"lb{hid}", "dedup_hash": f"lbh{hid}",
+        "monster_id": monster_id, "_monster_name": monster_name,
+        "started_at": start, "ended_at": start + timedelta(minutes=5),
+        "quest_time_seconds": 300.0, "cart_count": 0,
+        "cleared": cleared, "hunterpie_version": "t", "game_version": "g",
+        "players": [{
+            "display_name": name, "weapon_id": wid,
+            "total_damage": dmg, "peak_dps": 100.0,
+            "is_supporter": supporter,
+        } for name, wid, dmg, supporter in members],
+        "snapshots": [], "events": [], "player_health": player_health,
+    })
+
+
+def test_leaderboard_damage_share_by_party_size_and_scope():
+    """Fixed party-size share boards average each hunter's share of the full
+    non-supporter party; scope/weapon filters only narrow emitted rows."""
+    from app.models import Monster, Weapon
+
+    def seed(s):
+        s.add_all([Monster(id=27, name="Arkveld"),
+                   Weapon(id=6, name="HuntingHorn", weapon_type="HuntingHorn"),
+                   Weapon(id=1, name="GreatSword", weapon_type="GreatSword")])
+        s.flush()
+        _leaderboard_hunt(s, 1, [("Isi", 6, 750.0, False),
+                                 ("Pal", 1, 250.0, False),
+                                 ("Palico", 6, 500.0, True)])
+        _leaderboard_hunt(s, 2, [("Isi", 6, 500.0, False),
+                                 ("Pal", 1, 500.0, False)])
+        _leaderboard_hunt(s, 3, [("Isi", 6, 200.0, False),
+                                 ("Pal", 1, 300.0, False),
+                                 ("Bob", 1, 500.0, False)])
+        _leaderboard_hunt(s, 4, [("Isi", 6, 250.0, False),
+                                 ("Pal", 1, 250.0, False),
+                                 ("Bob", 1, 250.0, False),
+                                 ("Kylar", 6, 250.0, False)])
+        _leaderboard_hunt(s, 5, [("Isi", 6, 100.0, False),
+                                 ("Pal", 1, 900.0, False)], cleared=False)
+
+    client, s = make_client(seed)
+    # Supporter damage is excluded from the denominator: 750 / 1000, 500 / 1000.
+    duo = client.get("/api/leaderboard", params={
+        "metric": "share", "players": 2}).json()["leaders"]
+    by_name = {r["player"]: r for r in duo}
+    assert set(by_name) == {"Isi", "Pal"}
+    assert abs(by_name["Isi"]["avg_share"] - 0.625) < 1e-9
+    assert abs(by_name["Pal"]["avg_share"] - 0.375) < 1e-9
+    assert by_name["Isi"]["hunts"] == 2 and by_name["Pal"]["hunts"] == 2
+    assert by_name["Isi"]["carts"] is None and by_name["Pal"]["carts"] is None
+    assert [r["player"] for r in duo] == ["Isi", "Pal"]
+
+    trio = {r["player"]: r for r in client.get(
+        "/api/leaderboard", params={"metric": "share", "players": 3}
+    ).json()["leaders"]}
+    assert set(trio) == {"Isi", "Pal", "Bob"}
+    assert abs(trio["Isi"]["avg_share"] - 0.2) < 1e-9
+    assert abs(trio["Pal"]["avg_share"] - 0.3) < 1e-9
+    assert abs(trio["Bob"]["avg_share"] - 0.5) < 1e-9
+
+    squad = client.get("/api/leaderboard", params={
+        "metric": "share", "players": 4}).json()["leaders"]
+    assert len(squad) == 4
+    assert all(abs(r["avg_share"] - 0.25) < 1e-9 for r in squad)
+
+    # Scope and weapon narrow rows only; Isi's share stays 62.5%, not 100%.
+    isi_id = next(p["id"] for p in
+                  client.get("/api/filter-options").json()["players"]
+                  if p["name"] == "Isi")
+    scoped = client.get("/api/leaderboard", params={
+        "metric": "share", "players": 2, "player_ids": str(isi_id)}).json()["leaders"]
+    assert [r["player"] for r in scoped] == ["Isi"]
+    assert abs(scoped[0]["avg_share"] - 0.625) < 1e-9
+    weapon = client.get("/api/leaderboard", params={
+        "metric": "share", "players": 2, "weapon_id": 1}).json()["leaders"]
+    assert [r["player"] for r in weapon] == ["Pal"]
+    assert abs(weapon[0]["avg_share"] - 0.375) < 1e-9
+
+    # min_hunts gates on the player's qualifying hunts.
+    assert client.get("/api/leaderboard", params={
+        "metric": "share", "players": 3, "min_hunts": 2}).json()["leaders"] == []
+    assert len(client.get("/api/leaderboard", params={
+        "metric": "share", "players": 2, "min_hunts": 2}).json()["leaders"]) == 2
+
+    # Failed hunts join only with include_failed.
+    allin = {r["player"]: r for r in client.get("/api/leaderboard", params={
+        "metric": "share", "players": 2, "include_failed": "true"}
+    ).json()["leaders"]}
+    assert allin["Isi"]["hunts"] == 3
+    assert abs(allin["Isi"]["avg_share"] - (0.75 + 0.5 + 0.1) / 3) < 1e-9
+    assert abs(allin["Pal"]["avg_share"] - (0.25 + 0.5 + 0.9) / 3) < 1e-9
+
+
+def test_leaderboard_cart_rating_from_zero_hp_episodes():
+    """Cart board: contiguous/exact zero episodes, near-zero HP ignored,
+    missing HP excluded, 4-cart per-hunt cap, average rating drives order."""
+    from app.models import Monster, Weapon
+
+    def zero_series(count):
+        pts = [(0.0, 1.0)]
+        for i in range(count):
+            t = 10.0 + 20.0 * i
+            pts += [(t - 1.0, 0.5), (t, 0.0), (t + 1.0, 1.0)]
+        return pts
+
+    def seed(s):
+        s.add_all([Monster(id=27, name="Arkveld"),
+                   Weapon(id=6, name="HuntingHorn", weapon_type="HuntingHorn"),
+                   Weapon(id=1, name="GreatSword", weapon_type="GreatSword")])
+        s.flush()
+        # 2 carts (one double-zero run + one single zero); Pal stays near-zero.
+        _leaderboard_hunt(s, 1, [("Isi", 6, 1000.0, False),
+                                 ("Pal", 1, 1000.0, False)], health={
+            "Isi": [(0.0, 1.0), (10.0, 0.5), (11.0, 0.0), (16.0, 0.0),
+                    (17.0, 1.0), (30.0, 0.4), (31.0, 0.0), (36.0, 1.0)],
+            "Pal": [(0.0, 1.0), (10.0, 0.0067), (15.0, 0.5), (20.0, 1.0)],
+        })
+        # 5 transitions but capped at 4 (insurance meal max).
+        _leaderboard_hunt(s, 2, [("Isi", 6, 1000.0, False),
+                                 ("Pal", 1, 1000.0, False)], health={
+            "Isi": zero_series(5),
+            "Pal": [(0.0, 1.0), (10.0, 0.8)],
+        })
+        # Failed hunt: Isi has HP samples (0 carts), Bob never gets HP samples.
+        _leaderboard_hunt(s, 3, [("Isi", 6, 1000.0, False),
+                                 ("Bob", 1, 1000.0, False)], cleared=False,
+                          health={"Isi": [(0.0, 1.0), (10.0, 0.8)]})
+
+    client, _ = make_client(seed)
+    board = client.get("/api/leaderboard", params={"metric": "carts"}).json()["leaders"]
+    by_name = {r["player"]: r for r in board}
+    assert set(by_name) == {"Isi", "Pal"}  # Bob has no HP data
+    isi, pal = by_name["Isi"], by_name["Pal"]
+    assert isi["hunts"] == 2
+    assert isi["carts"] == 6  # 2 + capped 4
+    assert isi["max_carts"] == 4
+    assert abs(isi["cart_index"] - (0.5 + 1.0) / 2) < 1e-9
+    assert pal["hunts"] == 2 and pal["carts"] == 0
+    assert pal["max_carts"] == 0 and pal["cart_index"] == 0.0
+    assert [r["player"] for r in board] == ["Isi", "Pal"]
+
+    # DPS and damage-share boards carry the same HP-tracked total carts column
+    # (Pal has HP samples with zero carts, so 0 rather than a dash).
+    share = {r["player"]: r for r in client.get("/api/leaderboard", params={
+        "metric": "share", "players": 2}).json()["leaders"]}
+    assert share["Isi"]["carts"] == 6 and share["Pal"]["carts"] == 0
+    dps = {r["player"]: r for r in client.get(
+        "/api/leaderboard").json()["leaders"]}
+    assert dps["Isi"]["carts"] == 6 and dps["Pal"]["carts"] == 0
+    weapon_dps = client.get("/api/leaderboard",
+                            params={"weapon_id": 1}).json()["leaders"]
+    assert [(r["player"], r["carts"]) for r in weapon_dps] == [("Pal", 0)]
+
+    # min_hunts counts HP-tracked hunts.
+    assert [r["player"] for r in client.get("/api/leaderboard", params={
+        "metric": "carts", "min_hunts": 2}).json()["leaders"]] == ["Isi", "Pal"]
+    assert client.get("/api/leaderboard", params={
+        "metric": "carts", "min_hunts": 3}).json()["leaders"] == []
+
+    # Failed hunt included on request: Isi's third tracked hunt has 0 carts.
+    allin = client.get("/api/leaderboard", params={
+        "metric": "carts", "include_failed": "true"}).json()["leaders"]
+    isi_all = next(r for r in allin if r["player"] == "Isi")
+    assert isi_all["hunts"] == 3 and isi_all["carts"] == 6
+    assert isi_all["max_carts"] == 4
+    assert abs(isi_all["cart_index"] - (0.5 + 1.0) / 3) < 1e-9
+    assert {r["player"] for r in allin} == {"Isi", "Pal"}
+
+    # Exact party / weapon filters still apply to the cart board's pool.
+    assert client.get("/api/leaderboard", params={
+        "metric": "carts", "players": 3}).json()["leaders"] == []
+    only_pal = client.get("/api/leaderboard", params={
+        "metric": "carts", "weapon_id": 1}).json()["leaders"]
+    assert [r["player"] for r in only_pal] == ["Pal"]
+
+
+def test_leaderboard_carts_dedup_multi_monster_siblings():
+    """Sibling hunt rows from one quest duplicate quest-wide HP; cart totals
+    and tracked-hunt averages must count the quest instance once."""
+    from app.models import Monster, Weapon
+
+    def seed(s):
+        s.add_all([Monster(id=27, name="Arkveld"),
+                   Monster(id=28, name="Gore Magala"),
+                   Weapon(id=6, name="HuntingHorn", weapon_type="HuntingHorn"),
+                   Weapon(id=1, name="GreatSword", weapon_type="GreatSword")])
+        s.flush()
+        start = datetime(2026, 10, 10, 10, 0)
+        # Two target monsters from the same quest: same started_at and HP
+        # series on both sibling rows, as import_hunt creates them.
+        health = {
+            "Isi": [(0.0, 1.0), (10.0, 0.5), (11.0, 0.0), (16.0, 0.0),
+                    (17.0, 1.0), (30.0, 0.4), (31.0, 0.0), (36.0, 1.0)],
+            "Pal": [(0.0, 1.0), (10.0, 0.8), (20.0, 1.0)],
+        }
+        _leaderboard_hunt(s, 1, [("Isi", 6, 1000.0, False),
+                                 ("Pal", 1, 1000.0, False)],
+                          health=health, start=start, monster_id=27,
+                          monster_name="Arkveld")
+        _leaderboard_hunt(s, 2, [("Isi", 6, 1000.0, False),
+                                 ("Pal", 1, 1000.0, False)],
+                          health=health, start=start, monster_id=28,
+                          monster_name="Gore Magala")
+        # A separate quest instance adds one more cart for Isi (same monster as
+        # the second sibling so filtering by Arkveld isolates the sibling pair).
+        _leaderboard_hunt(s, 3, [("Isi", 6, 1000.0, False),
+                                 ("Pal", 1, 1000.0, False)],
+                          health={"Isi": [(0.0, 1.0), (5.0, 0.4),
+                                          (6.0, 0.0), (11.0, 1.0)],
+                                  "Pal": [(0.0, 1.0), (5.0, 0.9)]},
+                          monster_id=28, monster_name="Gore Magala")
+
+    client, _ = make_client(seed)
+    board = {r["player"]: r for r in client.get(
+        "/api/leaderboard", params={"metric": "carts"}).json()["leaders"]}
+    isi, pal = board["Isi"], board["Pal"]
+    # 2 carts in the duo-sibling quest (once, not twice) + 1 in the other.
+    assert isi["carts"] == 3
+    assert isi["hunts"] == 2
+    assert isi["max_carts"] == 2
+    assert abs(isi["cart_index"] - (0.5 + 0.25) / 2) < 1e-9
+    assert pal["carts"] == 0 and pal["hunts"] == 2
+    # Total carts on the other boards use the same quest-instance dedupe.
+    share = {r["player"]: r for r in client.get("/api/leaderboard", params={
+        "metric": "share", "players": 2}).json()["leaders"]}
+    assert share["Isi"]["carts"] == 3 and share["Pal"]["carts"] == 0
+
+    # Filtering to one monster still counts that quest instance once.
+    arkveld = {r["player"]: r for r in client.get("/api/leaderboard", params={
+        "metric": "carts", "monster_id": 27}).json()["leaders"]}
+    assert arkveld["Isi"]["carts"] == 2 and arkveld["Isi"]["hunts"] == 1
+
+
+def test_leaderboard_carts_empty_without_hp_data():
+    client, _ = make_client(seed_two_hunts)
+    assert client.get("/api/leaderboard",
+                      params={"metric": "carts"}).json()["leaders"] == []
+
+
 def test_pins():
     client, _ = make_client(seed_two_hunts)
     assert client.get("/api/players/pins").json() == {"pins": []}
@@ -1460,6 +1728,44 @@ def test_delete_hunt_hides_everywhere_and_restores():
         "/api/high-scores").json()["scores"]] == [2, 1, 2]
 
 
+def test_batch_delete_hunts_is_soft_and_restorable():
+    client, _ = make_client(seed_two_hunts)
+    ids = [h["id"] for h in client.get("/api/hunts").json()["hunts"]]
+    assert len(ids) == 2
+
+    res = client.post("/api/hunts/batch-delete",
+                      json={"ids": ids + [9999, ids[0]]})
+    assert res.status_code == 200
+    body = res.json()
+    assert set(body["deleted"]) == set(ids)
+    assert body["skipped"] == [9999]
+    assert client.get("/api/hunts").json()["hunts"] == []
+    assert client.get("/api/health").json()["hunts"] == 0
+    shown = client.get("/api/hunts", params={"include_ignored": 1,
+                                             "include_deleted": 1}).json()["hunts"]
+    assert {h["id"] for h in shown} == set(ids)
+    assert all(h["deleted"] for h in shown)
+
+    # Repeating skips already-deleted rows; restore remains per hunt.
+    again = client.post("/api/hunts/batch-delete", json={"ids": ids}).json()
+    assert again == {"deleted": [], "skipped": ids}
+    assert client.post(f"/api/hunts/{ids[0]}/restore").status_code == 200
+    visible = client.get("/api/hunts").json()["hunts"]
+    assert [h["id"] for h in visible] == [ids[0]]
+
+
+def test_batch_delete_accepts_more_than_a_hunts_page():
+    """Select all can exceed the 2000-row /hunts response cap."""
+    client, _ = make_client(seed_two_hunts)
+    ids = [h["id"] for h in client.get("/api/hunts").json()["hunts"]]
+    missing = list(range(100000, 101999))  # +2 real ids = 2001 total
+    res = client.post("/api/hunts/batch-delete", json={"ids": ids + missing})
+    assert res.status_code == 200
+    body = res.json()
+    assert set(body["deleted"]) == set(ids)
+    assert body["skipped"] == missing
+
+
 def test_ignore_hunt_hides_everywhere_and_restores():
     """PATCH /hunts/{id}/ignore hides the hunt from every stat view;
     include_ignored=1 reveals it with the flag; un-ignoring restores."""
@@ -1661,7 +1967,8 @@ def test_settings_roundtrip_adds_detected_source(tmp_path, monkeypatch):
 
     assert client.get("/api/settings").json() == {
         "export_dirs": [], "missing": [], "detected": [], "env_override": False,
-        "dps_window": "quest", "quest_targets_only": False}
+        "dps_window": "quest", "quest_targets_only": False,
+        "hunterpie_only": False}
 
     body = client.put("/api/settings",
                       json={"export_dirs": [str(folder)]}).json()
@@ -1753,6 +2060,58 @@ def test_settings_quest_targets_only_filters_and_restores():
     shown = {h["monster"]: h["ignored"] for h in
              client.get("/api/hunts", params={"include_ignored": 1}).json()["hunts"]}
     assert shown == {"Arkveld": True, "Guardian Rathalos": False}
+
+
+def test_settings_hunterpie_only_filters_and_restores():
+    """The hunt-data setting hides REFramework-only hunts from stats and
+    listings while keeping them available to the hunt manager."""
+    from app.ingest import upsert_hunt
+    from app.models import Monster, Weapon
+
+    def seed(s):
+        s.add_all([Monster(id=27, name="Arkveld"),
+                   Weapon(id=6, name="HuntingHorn", weapon_type="HuntingHorn")])
+        s.flush()
+
+        def payload(hash_, start, source):
+            return {
+                "quest_id_external": f"q-{hash_}", "dedup_hash": hash_,
+                "monster_id": 27, "started_at": start,
+                "ended_at": start + timedelta(minutes=3),
+                "quest_time_seconds": 180, "cart_count": 0, "cleared": True,
+                "hunterpie_version": "t", "game_version": "g", "source": source,
+                "players": [{"display_name": "Isi", "weapon_id": 6,
+                             "total_damage": 1000.0, "peak_dps": 50.0,
+                             "is_supporter": False}],
+                "snapshots": [{"display_name": "Isi", "ts_offset_seconds": 10.0,
+                               "cumulative_damage": 500.0, "instant_dps": 40.0}],
+                "events": [],
+            }
+
+        upsert_hunt(s, payload("hp", datetime(2026, 11, 10, 23, 43), "hunterpie"))
+        upsert_hunt(s, payload("mod", datetime(2026, 11, 11, 23, 43), "reframework"))
+
+    client, _ = make_client(seed)
+
+    def sources(**params):
+        return sorted(h["source"] for h in
+                      client.get("/api/hunts", params=params).json()["hunts"])
+
+    assert sources() == ["hunterpie", "reframework"]
+    assert client.get("/api/health").json()["hunts"] == 2
+
+    body = client.put("/api/settings", json={"hunterpie_only": True}).json()
+    assert body["hunterpie_only"] is True
+    assert sources() == ["hunterpie"]
+    assert sources(include_ignored=1) == ["hunterpie", "reframework"]
+    assert client.get("/api/health").json()["hunts"] == 1
+    assert len(client.get("/api/high-scores").json()["scores"]) == 1
+    assert len(client.get("/api/progress").json()["points"]) == 1
+
+    body = client.put("/api/settings", json={"hunterpie_only": False}).json()
+    assert body["hunterpie_only"] is False
+    assert sources() == ["hunterpie", "reframework"]
+    assert client.get("/api/health").json()["hunts"] == 2
 
 
 def test_settings_accepts_missing_folder(tmp_path, monkeypatch):

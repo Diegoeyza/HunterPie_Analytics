@@ -16,6 +16,7 @@ def test_settings_path_defaults_to_user_data(monkeypatch, tmp_path):
 def test_missing_settings_is_empty(tmp_path):
     assert settings.load_settings(tmp_path / "missing.json") == {
         "export_dirs": [], "dps_window": "quest", "quest_targets_only": False,
+        "hunterpie_only": False,
         "quest_targets_backfilled": False, "whats_new_seen": ""}
 
 
@@ -26,6 +27,7 @@ def test_roundtrip_export_dirs(tmp_path):
     assert settings.load_settings(path) == {
         "export_dirs": ["C:/MO2/overwrite"], "dps_window": "quest",
         "quest_targets_only": False,
+        "hunterpie_only": False,
         "quest_targets_backfilled": False, "whats_new_seen": ""}
     assert settings.configured_export_dirs(path) == [Path("C:/MO2/overwrite")]
 
@@ -36,6 +38,7 @@ def test_corrupt_settings_falls_back_to_empty(tmp_path):
 
     assert settings.load_settings(path) == {
         "export_dirs": [], "dps_window": "quest", "quest_targets_only": False,
+        "hunterpie_only": False,
         "quest_targets_backfilled": False, "whats_new_seen": ""}
 
 
@@ -45,6 +48,7 @@ def test_non_list_export_dirs_ignored(tmp_path):
 
     assert settings.load_settings(path) == {
         "export_dirs": [], "dps_window": "quest", "quest_targets_only": False,
+        "hunterpie_only": False,
         "quest_targets_backfilled": False, "whats_new_seen": ""}
 
 
@@ -55,6 +59,7 @@ def test_non_string_entries_dropped(tmp_path):
     assert settings.load_settings(path) == {
         "export_dirs": ["C:/ok"], "dps_window": "quest",
         "quest_targets_only": False,
+        "hunterpie_only": False,
         "quest_targets_backfilled": False, "whats_new_seen": ""}
 
 
@@ -69,10 +74,12 @@ def test_dps_window_roundtrip(tmp_path):
     path = tmp_path / "config.json"
     settings.save_settings(
         {"export_dirs": [], "dps_window": "quest", "quest_targets_only": False,
+        "hunterpie_only": False,
         "quest_targets_backfilled": False, "whats_new_seen": ""}, path)
 
     assert settings.load_settings(path) == {
         "export_dirs": [], "dps_window": "quest", "quest_targets_only": False,
+        "hunterpie_only": False,
         "quest_targets_backfilled": False, "whats_new_seen": ""}
     assert settings.dps_window(path) == "quest"
 
@@ -107,6 +114,30 @@ def test_quest_targets_only_rejects_non_booleans(tmp_path):
     path.write_text('{"quest_targets_only": "false"}', encoding="utf-8")
 
     assert settings.quest_targets_only(path) is False
+
+
+def test_hunterpie_only_defaults_off(tmp_path):
+    path = tmp_path / "config.json"
+    path.write_text('{"export_dirs": []}', encoding="utf-8")
+
+    assert settings.hunterpie_only(path) is False
+
+
+def test_hunterpie_only_roundtrip(tmp_path):
+    path = tmp_path / "config.json"
+    settings.save_settings(
+        {"export_dirs": [], "dps_window": "quest", "quest_targets_only": False,
+         "hunterpie_only": True}, path)
+
+    assert settings.load_settings(path)["hunterpie_only"] is True
+    assert settings.hunterpie_only(path) is True
+
+
+def test_hunterpie_only_rejects_non_booleans(tmp_path):
+    path = tmp_path / "config.json"
+    path.write_text('{"hunterpie_only": "false"}', encoding="utf-8")
+
+    assert settings.hunterpie_only(path) is False
 
 
 def test_quest_targets_backfilled_marker(tmp_path):

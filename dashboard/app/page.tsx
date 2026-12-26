@@ -97,6 +97,7 @@ function Dashboard() {
   const [variantId, setVariantId] = useState<number | string | null>(null);
   const [weaponName, setWeaponName] = useState<string | null>(null);
   const [partySize, setPartySize] = useState<number | null>(DEFAULT_PARTY_SIZE);
+  const [partyFixed, setPartyFixed] = useState<number | null>(null);
   const [includeFailed, setIncludeFailed] = useState(true);
   const [favoritesOnly, setFavoritesOnly] = useState(false);
   const [checkUpdates, setCheckUpdates] = useState(true);
@@ -125,6 +126,7 @@ function Dashboard() {
 
   const changeTab = (id: string) => {
     setTab(id);
+    setPartyFixed(null);
     writeParams({ tab: id === TABS[0].id ? null : id });
   };
 
@@ -185,7 +187,7 @@ function Dashboard() {
   };
 
   const active = TABS.find((t) => t.id === tab) ?? TABS[0];
-  const ctx: ViewCtx = { scope, variantId: scope.length === 1 ? variantId : null, weaponName: scope.length === 1 ? weaponName : null, clearScope: () => changeScope([]), setScope: changeScope, partySize, includeFailed, favoritesOnly };
+  const ctx: ViewCtx = { scope, variantId: scope.length === 1 ? variantId : null, weaponName: scope.length === 1 ? weaponName : null, clearScope: () => changeScope([]), setScope: changeScope, partySize, setPartyFixed, includeFailed, favoritesOnly };
   const health = healthQ.data;
 
   // An in-place update should say what changed: the note ships with the
@@ -288,7 +290,7 @@ function Dashboard() {
           onVariant={changeVariant}
           weaponName={scope.length === 1 ? weaponName : null}
           onWeaponName={changeWeaponName}
-          partySize={partySize} onParty={changeParty} />
+          partySize={partySize} onParty={changeParty} partyFixed={partyFixed} />
       )}
       <div className="hunt-mode-bar">
         <span className="hunt-mode-label">{t("favorites.switch.label")}</span>

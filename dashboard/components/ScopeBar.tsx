@@ -98,6 +98,9 @@ interface Props {
   onWeaponName: (name: string | null) => void;
   partySize: number | null;
   onParty: (size: number | null) => void;
+  /** Fixed party size set by a view (e.g. Leaderboard's damage-share boards);
+   *  the global selector is disabled until the view releases the lock. */
+  partyFixed?: number | null;
 }
 
 /** One dropdown row for a multi-build group: stat ranges + build count. */
@@ -122,8 +125,10 @@ function groupLabel(members: { weapon_type: string; raw: number; element: number
  *  With exactly one scoped hunter who has gear data, a weapon-variant
  *  filter appears next to the hunter chips, with an edit button that
  *  opens the label-once naming menu. */
-export default function ScopeBar({ scope, onScope, variantId, onVariant, weaponName, onWeaponName, partySize, onParty }: Props) {
+export default function ScopeBar({ scope, onScope, variantId, onVariant, weaponName, onWeaponName, partySize, onParty, partyFixed = null }: Props) {
   const { t } = useT();
+  const partyLocked = partyFixed != null;
+  const shownParty = partyLocked ? partyFixed : partySize;
   const opts = useFilterOptions();
   const players = opts?.players ?? [];
   const [pins, setPins] = useState<Pin[]>([]);
@@ -309,13 +314,19 @@ export default function ScopeBar({ scope, onScope, variantId, onVariant, weaponN
         <button className="scope-clear" onClick={() => onScope([])}>{t("scope.clear")}</button>
       )}
       <span className="scope-label">{t("scope.party")}</span>
-      <div className="seg" role="group" aria-label={t("scope.partyFilter")}>
-        <button type="button" className={partySize === null ? "on" : ""}
-          aria-pressed={partySize === null}
+      <div className="seg" role="group"
+        aria-label={partyLocked
+          ? t("scope.partyFixed", { n: partyFixed })
+          : t("scope.partyFilter")}
+        title={partyLocked ? t("scope.partyFixed", { n: partyFixed }) : undefined}>
+        <button type="button" disabled={partyLocked}
+          className={shownParty === null ? "on" : ""}
+          aria-pressed={shownParty === null}
           onClick={() => onParty(null)}>{t("common.all")}</button>
         {[1, 2, 3, 4].map((n) => (
-          <button key={n} type="button" className={partySize === n ? "on" : ""}
-            aria-pressed={partySize === n}
+          <button key={n} type="button" disabled={partyLocked}
+            className={shownParty === n ? "on" : ""}
+            aria-pressed={shownParty === n}
             onClick={() => onParty(n)}>{n}</button>
         ))}
       </div>

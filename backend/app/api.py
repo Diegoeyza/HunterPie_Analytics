@@ -25,6 +25,7 @@ from sqlalchemy.orm import Session
 from . import queries, settings, updater
 from .db import DEFAULT_DB_PATH, init_db, make_session
 from .filters import (
+    MAX_BATCH_DELETE,
     MAX_LIMIT,
     MAX_PARTY,
     MAX_POINTS,
@@ -98,6 +99,10 @@ class FavoriteBody(BaseModel):
     favorite: bool = True
 
 
+class BatchDeleteBody(BaseModel):
+    ids: list[int] = Field(min_length=1, max_length=MAX_BATCH_DELETE)
+
+
 class LabelBody(BaseModel):
     label: str | None = Field(default=None, max_length=120)
 
@@ -107,6 +112,7 @@ class SettingsBody(BaseModel):
                                    max_length=settings.MAX_EXPORT_DIRS)
     dps_window: str | None = None
     quest_targets_only: bool | None = None
+    hunterpie_only: bool | None = None
 
 
 class SeenVersionBody(BaseModel):
@@ -146,6 +152,7 @@ def _app_settings() -> dict:
         "env_override": bool(os.environ.get("HUNT_EXPORTS")),
         "dps_window": settings.dps_window(),
         "quest_targets_only": settings.quest_targets_only(),
+        "hunterpie_only": settings.hunterpie_only(),
     }
 
 
@@ -166,7 +173,12 @@ def put_app_settings(body: SettingsBody, db: Session = Depends(get_db)):
     ``quest_targets_only`` (when present) hides hunts whose monster was not
     the quest objective — the same effect as the Ignore button, applied to
     existing hunts immediately when the companion recorded target identity
-    (``is_target``). Turning it off restores only the auto-hidden rows."""
+    (``is_target``). Turning it off restores only the auto-hidden rows.
+
+    ``hunterpie_only`` (when present) restricts every stats/list query to
+    hunts captured by the HunterPie companion (``source == "hunterpie"``);
+    REFramework-only hunts stay in the DB and remain visible in the hunt
+    manager."""
     if body.dps_window is not None and body.dps_window not in settings.DPS_WINDOWS:
         raise HTTPException(
             status_code=422,
@@ -182,6 +194,8 @@ def put_app_settings(body: SettingsBody, db: Session = Depends(get_db)):
     )
     if body.quest_targets_only is not None:
         current["quest_targets_only"] = bool(body.quest_targets_only)
+    if body.hunterpie_only is not None:
+        current["hunterpie_only"] = bool(body.hunterpie_only)
     settings.save_settings(current)
     out = _app_settings()
     if filter_changed:
@@ -221,6 +235,7 @@ def health(db: Session = Depends(get_db)):
 
 @app.get("/api/hunts")
 def hunts(limit: int = Query(200, ge=1, le=MAX_LIMIT),
+          offset: int = Query(0, ge=0),
           include_ignored: bool = False,
           include_deleted: bool = False,
           player_ids: str | None = None, players: int | None = None,
@@ -232,7 +247,7 @@ def hunts(limit: int = Query(200, ge=1, le=MAX_LIMIT),
                              _ids(player_ids), party=_party(players),
                              weapon_name=weapon_name, source=source,
                              include_deleted=include_deleted,
-                             favorites=favorites)
+                             favorites=favorites, offset=offset)
 
 
 @app.get("/api/highlights")
@@ -432,6 +447,13 @@ def delete_hunt(hunt_id: int, db: Session = Depends(get_db)):
         raise HTTPException(404, f"hunt {hunt_id} not found") from None
 
 
+@app.post("/api/hunts/batch-delete")
+def batch_delete_hunts(body: BatchDeleteBody, db: Session = Depends(get_db)):
+    """Soft-delete multiple hunts in one transaction; missing/already-deleted
+    ids are returned in ``skipped``."""
+    return queries.delete_hunts(db, body.ids)
+
+
 @app.post("/api/hunts/{hunt_id}/restore")
 def restore_hunt(hunt_id: int, db: Session = Depends(get_db)):
     """Undo a delete (the manager's "show deleted" view)."""
@@ -454,12 +476,13 @@ def leaderboard(player_ids: str | None = None,
                 players: int | None = None, weapon_name: str | None = None,
                 include_failed: bool = False,
                 favorites: bool = False,
+                metric: Literal["dps", "share", "carts"] = "dps",
                 db: Session = Depends(get_db)):
     return queries.leaderboard(db, _ids(player_ids), monster_id,
                                stars, weapon_id, variant_id, min_hunts,
                                party=_party(players), weapon_name=weapon_name,
                                include_failed=include_failed,
-                               favorites=favorites)
+                               favorites=favorites, metric=metric)
 
 
 @app.get("/api/activity")
