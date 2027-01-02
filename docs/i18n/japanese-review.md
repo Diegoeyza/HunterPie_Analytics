@@ -115,7 +115,7 @@ quest results screen (native review, 2026-11).
 | `scope.search.noMatches` | no matches | 一致なし |  |
 
 ## Settings dialog, update pill, mod pill, What's new
-<sub>locales/*/settings.json · 114 strings</sub>
+<sub>locales/*/settings.json · 118 strings</sub>
 
 | key | English | 日本語 | source |
 | --- | --- | --- | --- |
@@ -160,6 +160,10 @@ quest results screen (native review, 2026-11).
 | `changelog.1.5.0.2` | Settings → Data now has a Hunt data choice: All hunts or HunterPie data only (hides REFramework-only hunts from stats while keeping them in the hunt manager). | 設定 → データに「ハントデータ」を追加しました。「すべてのハント」と「HunterPie データのみ」（REFramework のみのハントを統計から除外し、ハント管理には残します）を切り替えられます。 |  |
 | `changelog.1.5.0.3` | Cart totals count multi-monster quests once per quest instance. No mod update or database rebuild is needed; HuntDumper 0.12.9 is still bundled, and the optional 0.12.9 mod update only adds 1.43 failed-quest detection. | マルチモンスタークエストの力尽き回数はクエストごとに1回として数えます。MOD の更新やデータベースの再構築は不要で、HuntDumper 0.12.9 を同梱しています。0.12.9 への MOD 更新は任意で、ゲーム 1.43 の失敗判定が改善されるだけです。 |  |
 | `changelog.1.5.0.title` | Leaderboard, Hunt manager & Hunt data | リーダーボード・ハント管理・ハントデータ |  |
+| `changelog.1.5.1.0` | The Highlights leaderboard now has an Avg per hunt column, so you can compare award consistency alongside Total, Best, and Hunts. | ハイライトのランキングに「1ハント平均」列を追加しました。合計・ベスト・ハント数と並べて、褒賞の安定感を確認できます。 |  |
+| `changelog.1.5.1.1` | On the Weapons tab, Peak hit is now Max DPS: the highest full-hunt DPS for a weapon among the filtered hunts, not a single damage frame. | 武器タブの「ピークヒット」列を「最大DPS」に変更しました。条件内のハントで最も高い1ハント全体のDPS（単発ダメージではありません）を表示します。 |  |
+| `changelog.1.5.1.2` | No mod update or database rebuild is needed; HuntDumper 0.12.9 is still bundled, and its 0.12.9 update remains optional. | MOD の更新やデータベースの再構築は不要です。HuntDumper 0.12.9 を同梱しており、0.12.9 への MOD 更新は任意です。 |  |
+| `changelog.1.5.1.title` | Highlights average & Weapons Max DPS | ハイライト平均と武器の最大DPS |  |
 | `settings.checkUpdates` | Check for updates | アップデートを確認 |  |
 | `settings.checkUpdatesHint` | Asks GitHub for the latest release so the app can update itself in place. Off = no network requests at all. | GitHub に最新リリースを問い合わせ、アプリをその場で更新できるようにします。オフにするとネットワーク通信は一切行いません。 |  |
 | `settings.data` | Data | データ |  |
