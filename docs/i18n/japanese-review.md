@@ -411,23 +411,24 @@ quest results screen (native review, 2026-11).
 | `weapons.column.weapon` | Weapon | 武器 |  |
 | `weapons.column.hunts` | Hunts | ハント数 |  |
 | `weapons.column.avgDps` | Avg DPS | 平均DPS |  |
-| `weapons.column.peak` | Peak hit* | ピークヒット* |  |
+| `weapons.column.maxDps` | Max DPS* | 最大DPS* |  |
 | `weapons.column.clearPct` | Clear % | クリア率 |  |
 | `weapons.chart.heading` | Average DPS by weapon | 武器種別の平均DPS |  |
 | `weapons.chart.xAxis` | average DPS | 平均DPS |  |
 | `weapons.chart.series` | avg DPS | 平均DPS |  |
 | `weapons.table.heading` | Weapon performance matrix (click a header to sort) | 武器パフォーマンス一覧（ヘッダーをクリックで並べ替え） |  |
-| `weapons.table.note` | * Peak hit = biggest single damage frame, not sustained DPS. | * ピークヒット = 単発の最大ダメージ（持続DPSではありません）。 |  |
+| `weapons.table.note` | * Max DPS = the highest full-hunt DPS (not a single hit) among the filtered hunts. | * 最大DPS = 条件内のハントで最も高い1ハント全体のDPS（単発ヒットではありません）。 |  |
 | `weapons.empty.none` | weapon data for these filters | 条件に一致する武器データ |  |
 | `weapons.empty.hint` | Try a different filter combination. | 別のフィルタ条件を試してください。 |  |
 
 ## Highlights tab
-<sub>locales/*/views.highlights.json · 16 strings</sub>
+<sub>locales/*/views.highlights.json · 17 strings</sub>
 
 | key | English | 日本語 | source |
 | --- | --- | --- | --- |
 | `highlights.player` | Player | ハンター |  |
 | `highlights.total` | Total | 合計 |  |
+| `highlights.avgPerHunt` | Avg per hunt | 1ハント平均 |  |
 | `highlights.best` | Best (single hunt) | ベスト（単一ハント） |  |
 | `highlights.hunts` | Hunts | ハント数 |  |
 | `highlights.avgShare` | Avg damage share | 平均ダメージシェア |  |

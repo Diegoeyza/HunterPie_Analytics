@@ -1,6 +1,7 @@
 {
   "highlights.player": "ハンター",
   "highlights.total": "合計",
+  "highlights.avgPerHunt": "1ハント平均",
   "highlights.best": "ベスト（単一ハント）",
   "highlights.hunts": "ハント数",
   "highlights.avgShare": "平均ダメージシェア",

@@ -629,9 +629,11 @@ def weapon_matrix(session: Session, player_ids: list[int] | None = None,
                    favorites: bool = False) -> dict:
     """FR-3.2: per-weapon aggregates (supporters excluded).
 
-    Avg/peak DPS come from the performance pool (cleared hunts only unless
-    ``include_failed``); the hunt count and clear rate span every attempt so
-    the clear rate still reflects failures."""
+    Avg/max DPS come from the performance pool (cleared hunts only unless
+    ``include_failed``), both using the same full-hunt DPS; max DPS is the
+    best single hunt for that weapon, not a single-frame hit. The hunt count
+    and clear rate span every attempt so the clear rate still reflects
+    failures."""
     stmt = (
         select(Weapon.name, HuntPlayer.weapon_id, Hunt, HuntPlayer)
         .join(HuntPlayer, HuntPlayer.weapon_id == Weapon.id)
@@ -659,14 +661,14 @@ def weapon_matrix(session: Session, player_ids: list[int] | None = None,
     for name, wid, hunt, hp in rows:
         dur = eng.get((hunt.id, hp.player_id))
         agg = by_weapon.setdefault(name, {"weapon_id": wid, "hunts": set(),
-                                          "dps": [], "peak": 0.0,
+                                          "dps": [], "max": 0.0,
                                           "clears": set()})
         agg["hunts"].add(hunt.id)
         eligible = include_failed or bool(hunt.cleared)
         if dur and eligible:
-            agg["dps"].append(hp.total_damage / dur)
-        if eligible:
-            agg["peak"] = max(agg["peak"], hp.peak_dps)
+            dps = hp.total_damage / dur
+            agg["dps"].append(dps)
+            agg["max"] = max(agg["max"], dps)
         if hunt.cleared:
             agg["clears"].add(hunt.id)
     # hunts played with no recorded weapon
@@ -688,13 +690,13 @@ def weapon_matrix(session: Session, player_ids: list[int] | None = None,
         "weapon_id": a["weapon_id"],
         "hunts": len(a["hunts"]),
         "avg_dps": sum(a["dps"]) / len(a["dps"]) if a["dps"] else 0.0,
-        "peak_dps": a["peak"],
+        "max_dps": a["max"],
         "clear_rate": len(a["clears"]) / len(a["hunts"]) if a["hunts"] else 0.0,
     } for name, a in sorted(by_weapon.items())]
     if unknown_hunts:
         rows.append({"weapon": "Unknown", "weapon_id": None,
                      "hunts": unknown_hunts,
-                     "avg_dps": 0.0, "peak_dps": 0.0, "clear_rate": 0.0})
+                     "avg_dps": 0.0, "max_dps": 0.0, "clear_rate": 0.0})
     return {"weapons": rows}
 
 
@@ -2078,6 +2080,9 @@ def highlights(session: Session, player_ids: list[int] | None = None,
     by_award: dict[int, list] = {}
     for (aid, _pid), d in agg.items():
         if d["total"] > 0:  # hide players who scored nothing on an award
+            # Average per hunt in which this award was earned (the `hunts`
+            # column), not across every filtered hunt.
+            d["avg_per_hunt"] = d["total"] / d["hunts"] if d["hunts"] else 0.0
             by_award.setdefault(aid, []).append(d)
     awards_out = []
     for aid in sorted(by_award, key=_award_sort_key):

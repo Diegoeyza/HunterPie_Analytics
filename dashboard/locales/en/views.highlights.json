@@ -1,6 +1,7 @@
 {
   "highlights.player": "Player",
   "highlights.total": "Total",
+  "highlights.avgPerHunt": "Avg per hunt",
   "highlights.best": "Best (single hunt)",
   "highlights.hunts": "Hunts",
   "highlights.avgShare": "Avg damage share",

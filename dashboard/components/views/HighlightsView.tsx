@@ -7,7 +7,7 @@ import DataTable from "../DataTable";
 import { AwardMultiSelect, MonsterSelect, StarsSelect, WeaponSelect } from "../FilterBar";
 import { useFilterOptions } from "../useFilterOptions";
 import EmptyState from "../EmptyState";
-import { fmtAward } from "../../lib/format";
+import { fmtAward, fmtAwardAvg } from "../../lib/format";
 import { t as tr, useT } from "@/lib/i18n";
 import { awardExplain, awardName } from "@/lib/names";
 import type { Highlights, HighlightLeader, DamageShareRow } from "../../lib/api";
@@ -17,6 +17,11 @@ const makeLeaderColumns = (unit: number, t: typeof tr): ColumnDef<HighlightLeade
   {
     id: "total", accessorKey: "total", header: t("highlights.total"), meta: { cls: "num" },
     cell: ({ row }) => fmtAward(row.original.total, unit),
+  },
+  {
+    id: "avg_per_hunt", accessorKey: "avg_per_hunt", header: t("highlights.avgPerHunt"),
+    meta: { cls: "num" },
+    cell: ({ row }) => fmtAwardAvg(row.original.avg_per_hunt, unit),
   },
   {
     id: "best", accessorKey: "best", header: t("highlights.best"), meta: { cls: "num" },

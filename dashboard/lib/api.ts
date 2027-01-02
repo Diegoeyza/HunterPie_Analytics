@@ -228,6 +228,7 @@ export interface HuntHighlights {
 }
 export interface HighlightLeader {
   player_id: number; player: string; total: number; hunts: number; best: number;
+  avg_per_hunt: number;
 }
 export interface HighlightAward extends AwardMeta { leaders: HighlightLeader[]; }
 export interface DamageShareRow {

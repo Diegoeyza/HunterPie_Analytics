@@ -165,6 +165,49 @@ def test_player_weapon_names_and_filter():
     assert miss["hunts"] == []
 
 
+def test_highlights_leader_average_per_hunt():
+    def seed(s):
+        s.add_all([Monster(id=27, name="Arkveld"),
+                   Weapon(id=7, name="HuntingHorn", weapon_type="HuntingHorn")])
+        s.flush()
+        from app.ingest import upsert_hunt
+
+        def hunt(day, dmg, awards):
+            upsert_hunt(s, {
+                "monster_id": 27,
+                "started_at": datetime(2026, 10, day, 10, 0),
+                "ended_at": datetime(2026, 10, day, 10, 5), "cleared": True,
+                "hunterpie_version": "t", "game_version": "g",
+                "awards_meta": _meta(),
+                "players": [{
+                    "display_name": "Isi", "weapon_id": 7,
+                    "weapon_name": "Onyx Choros", "total_damage": dmg,
+                    "peak_dps": dmg / 10.0, "is_supporter": False,
+                    "awards": awards,
+                }],
+                "snapshots": [], "events": [], "hp_steps": [],
+                "abnormalities": [],
+            })
+
+        hunt(15, 1000.0, [{"id": 4, "count": 1000}, {"id": 9, "count": 4}])
+        hunt(16, 400.0, [{"id": 4, "count": 400}])
+
+    client, _s = make_client(seed)
+    body = client.get("/api/highlights").json()
+    by_name = {a["name"]: a for a in body["awards"]}
+    est = by_name["Established Hunter"]["leaders"][0]
+    assert est["total"] == 1400.0
+    assert est["hunts"] == 2
+    assert est["best"] == 1000.0
+    assert abs(est["avg_per_hunt"] - 700.0) < 1e-9
+    # A hunt where the award was not earned does not drag the average down.
+    wound = by_name["Wound Opener"]["leaders"][0]
+    assert wound["total"] == 4.0
+    assert wound["hunts"] == 1
+    assert wound["best"] == 4.0
+    assert abs(wound["avg_per_hunt"] - 4.0) < 1e-9
+
+
 def test_damage_share_uses_full_party_under_scope():
     """A single-hunter scope narrows whose rows are shown, but the damage-share
     denominator stays the full non-supporter party (not just the scoped hunter,

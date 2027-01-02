@@ -15,7 +15,7 @@ import { weaponTypeName } from "@/lib/names";
 
 interface WeaponRow {
   weapon: string; hunts: number; avg_dps: number;
-  peak_dps: number; clear_rate: number;
+  max_dps: number; clear_rate: number;
 }
 
 function columnsFor(t: TFn): ColumnDef<WeaponRow>[] {
@@ -28,9 +28,9 @@ function columnsFor(t: TFn): ColumnDef<WeaponRow>[] {
       cell: ({ row }) => fmtDps(row.original.avg_dps),
     },
     {
-      id: "peak_dps", accessorKey: "peak_dps", header: t("weapons.column.peak"),
+      id: "max_dps", accessorKey: "max_dps", header: t("weapons.column.maxDps"),
       meta: { cls: "num" },
-      cell: ({ row }) => fmtDps(row.original.peak_dps),
+      cell: ({ row }) => fmtDps(row.original.max_dps),
     },
     {
       id: "clear_rate", accessorKey: "clear_rate", header: t("weapons.column.clearPct"),

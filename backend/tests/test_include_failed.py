@@ -107,19 +107,19 @@ def test_high_scores_excludes_failed_by_default():
 
 
 def test_weapons_avg_dps_pool_but_clear_rate_counts_failures():
-    """Avg/peak DPS follow the toggle; clear rate spans every attempt."""
+    """Avg/max DPS follow the toggle; clear rate spans every attempt."""
     client, _s = make_client(seed_mixed)
     w = client.get("/api/weapons").json()["weapons"][0]
     assert w["hunts"] == 2
     assert w["clear_rate"] == pytest.approx(0.5)
     assert w["avg_dps"] == pytest.approx(20000.0 / 90.0)  # cleared only
-    assert w["peak_dps"] == pytest.approx(200.0)
+    assert w["max_dps"] == pytest.approx(20000.0 / 90.0)
 
     w_all = client.get("/api/weapons", params={"include_failed": "true"}).json()
     w_all = w_all["weapons"][0]
     assert w_all["clear_rate"] == pytest.approx(0.5)  # rate unchanged
     assert w_all["avg_dps"] == pytest.approx(60000.0 / 180.0)  # both hunts
-    assert w_all["peak_dps"] == pytest.approx(400.0)
+    assert w_all["max_dps"] == pytest.approx(40000.0 / 90.0)
 
 
 def test_synergy_clear_rate_counts_failures():

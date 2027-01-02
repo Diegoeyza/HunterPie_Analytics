@@ -70,5 +70,14 @@ export function fmtAward(value: number | null | undefined, unit: number): string
     ? fmtInt(value) : value.toFixed(1);
 }
 
+/** Award average per hunt: counts keep a decimal when fractional instead of
+ *  rounding to a whole award; time-valued averages keep the award format. */
+export function fmtAwardAvg(value: number | null | undefined, unit: number): string {
+  if (value === null || value === undefined) return "—";
+  if (unit === 1) return fmtAward(value, unit);
+  return Math.abs(value - Math.round(value)) < 1e-6
+    ? fmtInt(value) : value.toFixed(1);
+}
+
 /** Round DPS for chart points (one decimal keeps tooltips readable). */
 export const roundDps = (d: number): number => Math.round(d * 10) / 10;
